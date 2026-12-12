@@ -5,14 +5,19 @@ let
   padr = key: key + lib.concatStrings (lib.replicate (lib.max 0 (12 - builtins.stringLength key)) " ");
 
   battery = {
-    type   = "battery";
-    key    = lib.mkDefault (padr "Battery");
-    format = lib.mkDefault " {capacity} / 100% ({cycle-count} cycles) - {status}";
+    type     = "battery";
+    key      = lib.mkDefault (padr "Battery");
+    format   = lib.mkDefault " {capacity} / 100% ({cycle-count} cycles) - {status}";
+    percent = {
+      type   = lib.mkDefault 9;
+      green  = lib.mkDefault 60;
+      yellow = lib.mkDefault 25;
+    };
   };
 
   bios = {
-    type = "bios";
-    key  = lib.mkDefault (padr "BIOS");
+    type   = "bios";
+    key    = lib.mkDefault (padr "BIOS");
   };
 
   bluetooth = {
@@ -136,8 +141,9 @@ let
   };
 
   host = {
-    type = "host";
-    key  = lib.mkDefault (padr "Host");
+    type   = "host";
+    key    = lib.mkDefault (padr "Host");
+    format = lib.mkDefault "f: {family} ; n: {name} ; v: {version} ; s: {sku} ; v: {vendor} ; s: {serial} ; u: {uuid}";
   };
 
   icons = {
@@ -216,8 +222,9 @@ let
   };
 
   os = {
-    type = "os";
-    key  = lib.mkDefault (padr "OS");
+    type   = "os";
+    key    = lib.mkDefault (padr "OS");
+    format = lib.mkDefault "{name} {version}";
   };
 
   packages = {
