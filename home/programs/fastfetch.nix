@@ -7,9 +7,11 @@ let
   battery = {
     type     = "battery";
     key      = lib.mkDefault (padr "Battery");
-    format   = lib.mkDefault " {capacity} / 100% ({cycle-count} cycles) - {status}";
+    format   = lib.mkDefault "{capacity} / 100% ({cycle-count} cycles) - {temperature} - {status}";
+    temp     = lib.mkDefault true;
+
     percent = {
-      type   = lib.mkDefault 9;
+      type   = lib.mkDefault 9;    # Number and colours
       green  = lib.mkDefault 60;
       yellow = lib.mkDefault 25;
     };
@@ -18,6 +20,7 @@ let
   bios = {
     type   = "bios";
     key    = lib.mkDefault (padr "BIOS");
+    format = lib.mkDefault "{vendor} {release} ({type})";
   };
 
   bluetooth = {
@@ -61,8 +64,9 @@ let
   };
 
   cpu = {
-    type = "cpu";
-    key  = lib.mkDefault (padr "CPU");
+    type   = "cpu";
+    key    = lib.mkDefault (padr "CPU");
+    format = "{name} {cores-physical}c/{cores-logical}t [{core-types}] @ {freq-base} / {freq-max} ({temperature})";
   };
 
   cpucache = {
@@ -95,7 +99,7 @@ let
     key  = lib.mkDefault (padr "Date");
   };
 
-  disply = {
+  display = {
     type = "display";
     key  = lib.mkDefault (padr "Display");
   };
@@ -143,7 +147,7 @@ let
   host = {
     type   = "host";
     key    = lib.mkDefault (padr "Host");
-    format = lib.mkDefault "f: {family} ; n: {name} ; v: {version} ; s: {sku} ; v: {vendor} ; s: {serial} ; u: {uuid}";
+    format = lib.mkDefault "{family} ({name})";
   };
 
   icons = {
@@ -162,8 +166,9 @@ let
   };
 
   kernel = {
-    type = "kernel";
-    key  = lib.mkDefault (padr "Kernel");
+    type   = "kernel";
+    key    = lib.mkDefault (padr "Kernel");
+    format = "{sysname} {release} ({arch}) ";
   };
 
   lm = {
@@ -370,6 +375,12 @@ let
     type = "zpool";
     key  = "Zpool";
   };
+
+  section = name: {
+    type   = "custom";
+    key    = " ";
+    format = "─── ${name} ───────────────";
+  };
 in
   {
     programs.fastfetch = {
@@ -461,27 +472,48 @@ in
         };
       };
 
-      modules = [
+      modules = [              
         os
         
         separator
 
         host
         bios
+        kernel
         cpu
         gpu
         memory
-        disk
+        shell
 
-        separator
+        #separator
 
-        battery
+        #disk
+        #btrfs
+        #loadavg
+        #diskio
 
-        separator
+        #separator
 
-        lm
-        de
-        wm
+        #lm
+        #de
+        #wm
+
+        #display
+        #font
+
+        #separator
+  
+        #localip
+        #publicip
+        #dns
+        #netio
+          
+        #separator
+
+        #uptime
+        #player
+        #media
+        #datetime
       ];
     };
   };
