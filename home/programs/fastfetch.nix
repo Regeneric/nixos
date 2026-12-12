@@ -1,13 +1,376 @@
 { lib, ... }:
 
-{
-  programs.fastfetch = {
-    
+let
+  padl = key: lib.fixedWidthString 12 " " key;
+  padr = key: key + lib.concatStrings (lib.replicate (lib.max 0 (12 - builtins.stringLength key)) " ");
+
+  battery = {
+    type   = "battery";
+    key    = lib.mkDefault (padr "Battery");
+    format = lib.mkDefault " {capacity} / 100% ({cycle-count} cycles) - {status}";
+  };
+
+  bios = {
+    type = "bios";
+    key  = lib.mkDefault (padr "BIOS");
+  };
+
+  bluetooth = {
+    type = "bluetooth";
+    key  = lib.mkDefault (padr "Bluetooth");
+  };
+
+  bluetoothradio = {
+    type = "bluetoothradio";
+    key  = lib.mkDefault (padr "Bluetooth Radio");
+  };
+
+  board = {
+    type = "board";
+    key  = lib.mkDefault (padr "MOBO");
+  };
+
+  bootmgr = {
+    type = "bootmgr";
+    key  = lib.mkDefault (padr "Boot Manager");
+  };
+
+  brightness = {
+    type = "brightness";
+    key  = lib.mkDefault (padr "Brightness");
+  };
+
+  btrfs = {
+    type = "btrfs";
+    key  = lib.mkDefault (padr "Btrfs");
+  };
+
+  camera = {
+    type = "camera";
+    key  = lib.mkDefault (padr "Camera");
+  };
+
+  chassis = {
+    type = "chassis";    # xd
+    key  = lib.mkDefault (padr "Chassis");
+  };
+
+  cpu = {
+    type = "cpu";
+    key  = lib.mkDefault (padr "CPU");
+  };
+
+  cpucache = {
+    type = "cpucache";
+    key  = lib.mkDefault (padr "CPU Cache");
+  };
+
+  cpuusage = {
+    type = "cpuusage";
+    key  = lib.mkDefault (padr "CPU Usage");
+  };
+
+  codec = {
+    type = "codec";
+    key  = lib.mkDefault (padr "Codec");
+  };
+
+  command = {
+    type = "command";
+    key  = lib.mkDefault (padr "Command");
+  };
+
+  colors = {
+    type = "colors";
+    key  = lib.mkDefault (padr "Colors");
+  };
+
+  datetime = {
+    type = "datetime";
+    key  = lib.mkDefault (padr "Date");
+  };
+
+  disply = {
+    type = "display";
+    key  = lib.mkDefault (padr "Display");
+  };
+
+  disk = {
+    type = "disk";
+    key  = lib.mkDefault (padr "Disk");
+  };
+
+  diskio = {
+    type = "diskio";
+    key  = lib.mkDefault (padr "I/O");
+  };
+
+  de = {
+    type = "de";
+    key  = lib.mkDefault (padr "DE");
+  };
+
+  dns = {
+    type = "dns";
+    key  = lib.mkDefault (padr "DNS");
+  };
+
+  editor = {
+    type = "editor";
+    key  = lib.mkDefault (padr "Editor");
+  };
+
+  font = {
+    type = "font";
+    key  = lib.mkDefault (padr "Font");
+  };
+
+  gamepadr = {
+    type = "gamepadr";
+    key  = lib.mkDefault (padr "Gamepadr");
+  };
+
+  gpu = {
+    type = "gpu";
+    key  = lib.mkDefault (padr "GPU");
+  };
+
+  host = {
+    type = "host";
+    key  = lib.mkDefault (padr "Host");
+  };
+
+  icons = {
+    type = "icons";
+    key  = lib.mkDefault (padr "Icons");
+  };
+
+  initsystem = {
+    type = "initsystem";
+    key  = lib.mkDefault (padr "Init");
+  };
+
+  keyboard = {
+    type = "keyboard";
+    key  = lib.mkDefault (padr "Keyboard");
+  };
+
+  kernel = {
+    type = "kernel";
+    key  = lib.mkDefault (padr "Kernel");
+  };
+
+  lm = {
+    type = "lm";
+    key  = lib.mkDefault (padr "LM");
+  };
+
+  loadavg = {
+    type = "loadavg";
+    key  = lib.mkDefault (padr "Load");
+  };
+
+  locale = {
+    type = "locale";
+    key  = lib.mkDefault (padr "Locale");
+  };
+
+  localip = {
+    type = "localip";
+    key  = lib.mkDefault (padr "Local IP");
+  };
+
+  media = {
+    type = "media";
+    key  = lib.mkDefault (padr "Media");
+  };
+
+  memory = {
+    type = "memory";
+    key  = lib.mkDefault (padr "RAM");
+  };
+
+  monitor = {
+    type = "monitor";
+    key  = lib.mkDefault (padr "Monitor");
+  };
+
+  mouse = {
+    type = "mouse";
+    key  = lib.mkDefault (padr "Mouse");
+  };
+
+  netio = {
+    type = "netio";
+    key  = lib.mkDefault (padr "Net I/O");
+  };
+
+  openctl = {
+    type = "opencl";
+    key  = lib.mkDefault (padr "OpenCL");
+  };
+
+  openbgl = {
+    type = "opengl";
+    key  = lib.mkDefault (padr "OpenGL");
+  };
+
+  os = {
+    type = "os";
+    key  = lib.mkDefault (padr "OS");
+  };
+
+  packages = {
+    type = "packages";
+    key  = lib.mkDefault (padr "Packages");
+  };
+
+  physicaldisk = {
+    type = "physicaldisk";
+    key  = lib.mkDefault (padr "Disk");
+  };
+
+  physicalmemory = {
+    type = "physicalmemory";
+    key  = lib.mkDefault (padr "Memory");
+  };
+
+  player = {
+    type = "player";
+    key  = lib.mkDefault (padr "Player");
+  };
+
+  poweradapter = {
+    type = "poweradapter";    # xd
+    key  = lib.mkDefault (padr "Power");
+  };
+
+  processes = {
+    type = "processes";
+    key  = lib.mkDefault (padr "Processes");
+  };
+
+  publicip = {
+    type = "publicip";
+    key  = lib.mkDefault (padr "Public IP");
+  };
+
+  top = {
+    type = "top";
+    key  = lib.mkDefault (padr "Top");
+  };
+
+  separator = {
+    type = "separator";
+  };
+
+  shell = {
+    type = "shell";
+    key  = lib.mkDefault (padr "Shell");
+  };
+
+  sound = {
+    type = "sound";
+    key  = lib.mkDefault (padr "Sound");
+  };
+
+  swap = {
+    type = "swap";
+    key  = lib.mkDefault (padr "SWAP");
+  };
+
+  terminal = {
+    type = "terminal";
+    key  = lib.mkDefault (padr "Terminal");
+  };
+
+  terminalfont = {
+    type = "terminalfont";
+    key  = lib.mkDefault (padr "Terminal Font");
+  };
+
+  terminalsize = {
+    type = "terminalsize";
+    key  = lib.mkDefault (padr "Terminal Size");
+  };
+
+  terminaltheme = {
+    type = "terminaltheme";
+    key  = lib.mkDefault (padr "Terminal Theme");
+  };
+
+  title = {
+    type = "title";
+    key  = lib.mkDefault (padr "Title");
+  };
+
+  theme = {
+    type = "theme";
+    key  = lib.mkDefault (padr "Theme");
+  };
+
+  tpm = {
+    type = "tpm";
+    key  = lib.mkDefault (padr "TPM");
+  };
+
+  uptime = {
+    type = "uptime";
+    key  = lib.mkDefault (padr "Uptime");
+  };
+
+  users = {
+    type = "users";
+    key  = lib.mkDefault (padr "Users");
+  };
+
+  version = {
+    type = "version";
+    key  = lib.mkDefault (padr "Version");
+  };
+
+  vulkan = {
+    type = "vulkan";
+    key  = lib.mkDefault (padr "Vulkan");
+  };
+
+  wallpaper = {
+    type = "wallpaper";
+    key  = lib.mkDefault (padr "Wallpaper");
+  };
+
+  weather = {
+    type = "weather";
+    key  = lib.mkDefault (padr "Weather");
+  };
+
+  wm = {
+    type = "wm";
+    key  = lib.mkDefault (padr "WM");
+  };
+
+  wifi = {
+    type = "wifi";
+    key  = lib.mkDefault (padr "WiFi");
+  };
+
+  wmtheme = {
+    type = "wmtheme";
+    key  = lib.mkDefault (padr "WM Theme");
+  };
+
+  zpool = {
+    type = "zpool";
+    key  = "Zpool";
+  };
+in
+  {
+    programs.fastfetch = {
+
     # https://github.com/fastfetch-cli/fastfetch/wiki/Configuration
     settings = {
       general = {
         thread            = lib.mkDefault true;
-        escapeBedrock     = lib.mkDefault false;
         playerName        = "spotify";
         dsForceDrm        = lib.mkDefault false;
         processingTimeout = lib.mkDefault 5000;
@@ -20,7 +383,7 @@
         width               = lib.mkDefault 64;
         height              = lib.mkDefault 18;
         position            = lib.mkDefault "left";
-        
+
         padding = {
           top               = lib.mkDefault 1;
           bottom            = lib.mkDefault 0;
@@ -35,11 +398,84 @@
       };
 
       display = {
-        stat = lib.mkDefault false;
-        pipe = lib.mkDeafult 
+        common = {
+          ndigits         = lib.mkDefault 1;
+          spaceBeforeUnit = lib.mkDefault "always";
+        };
+        stat              = lib.mkDefault false;
+        showErrors        = lib.mkDefault true;     # TBC
+        disableLinewrap   = lib.mkDefault true;
+        hideCursor        = lib.mkDefault true;
+        separator         = lib.mkDefault " | ";    # TBC
+        brightColor       = lib.mkDefault true;
+        noBuffer          = lib.mkDefault false;
+        # constants = [];
+        # color = {};
+        key = {
+          width           = lib.mkDefault 0;
+          paddingLeft     = lib.mkDefault 1;
+          type            = lib.mkDefault "both-1";
+          language        = lib.mkDefault "en";
+        };
+        size = {
+          binaryPrefix    = lib.mkDefault "iec";    # 1024 B == 1 KiB
+          maxPrefix       = lib.mkDefault "TB";
+          ndigits         = lib.mkDefault 1;
+          spaceBeforeUnit = lib.mkDefault "always";
+        };
+        temp = {
+          unit            = lib.mkDefault "C";
+          ndigits         = lib.mkDefault 1;
+          spaceBeforeUnit = lib.mkDefault "always";
+          # color = {};
+        };
+        percent = {
+          type            = lib.mkDefault 3;
+          ndigits         = lib.mkDefault 0;
+          spaceBeforeUnit = lib.mkDefault "never";
+        };
+        bar = {
+          width           = lib.mkDefault 5;
+          # char = {};
+          # border = {};
+          # color = {};
+        };
+        freq = {
+          ndigits         = lib.mkDefault 1;
+          spaceBeforeUnit = lib.mkDefault "always";        
+        };
+        duration = {
+          abbreviation    = lib.mkDefault true;
+          spaceBeforeUnit = lib.mkDefault "always";
+        };
+        fraction = {
+          ndigits         = lib.mkDefault 1;
+          trailingZeros   = lib.mkDefault "always";
+        };
       };
 
-      # modules = {};
+      modules = [
+        os
+        
+        separator
+
+        host
+        bios
+        cpu
+        gpu
+        memory
+        disk
+
+        separator
+
+        battery
+
+        separator
+
+        lm
+        de
+        wm
+      ];
     };
   };
 }

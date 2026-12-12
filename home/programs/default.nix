@@ -16,5 +16,6 @@
     fastfetch.enable = lib.mkDefault true;    # fastfetch.nix
     vesktop.enable   = lib.mkDefault true;    # discord.nix
     brave.enable     = lib.mkDefault true;    # brave.nix
+    obsidian.enable  = lib.mkDefault true;
   };
 }
