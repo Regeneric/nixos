@@ -7,7 +7,7 @@ let
   battery = {
     type     = "battery";
     key      = lib.mkDefault (padr "Battery");
-    format   = lib.mkDefault "{capacity} / 100% ({cycle-count} cycles) - {temperature} - {status}";
+    format   = lib.mkDefault "{capacity} / {#green}100%{#} - {status} ({#italic_white}{cycle-count} cycles{#})";
     temp     = lib.mkDefault true;
 
     percent = {
@@ -20,7 +20,7 @@ let
   bios = {
     type   = "bios";
     key    = lib.mkDefault (padr "BIOS");
-    format = lib.mkDefault "{vendor} {release} ({type})";
+    format = lib.mkDefault "{version} [{type}]";
   };
 
   bluetooth = {
@@ -49,8 +49,14 @@ let
   };
 
   btrfs = {
-    type = "btrfs";
-    key  = lib.mkDefault (padr "Btrfs");
+    type     = "btrfs";
+    key      = lib.mkDefault (padr "Btrfs");
+
+    percent = {
+      type   = lib.mkDefault 9;
+      green  = lib.mkDefault 60;
+      yellow = lib.mkDefault 80;  
+    };
   };
 
   camera = {
@@ -64,9 +70,11 @@ let
   };
 
   cpu = {
-    type   = "cpu";
-    key    = lib.mkDefault (padr "CPU");
-    format = "{name} {cores-physical}c/{cores-logical}t [{core-types}] @ {freq-base} / {freq-max} ({temperature})";
+    type            = "cpu";
+    key             = lib.mkDefault (padr "CPU");
+    format          = lib.mkDefault "{name} {#bold_yellow}{cores-physical}c{#} / {#bold_yellow}{cores-logical}t{#} [{core-types}] @ {#bold_yellow}{freq-max}{#}";
+    temp            = lib.mkDefault false;
+    showPeCoreCount = lib.mkDefault true;
   };
 
   cpucache = {
@@ -105,13 +113,23 @@ let
   };
 
   disk = {
-    type = "disk";
-    key  = lib.mkDefault (padr "Disk");
+    type           = "disk";
+    key            = lib.mkDefault (padr "Disk");
+    format         = lib.mkDefault "{#bold_white}[{mountpoint<7}]{#} {#bold_yellow}{size-used}{#} / {#bold_yellow}{size-total}{#} ({#italic_white}{size-percentage}{#})";
+    folders        = lib.mkDefault "/:/home:/nix";
+    showSubvolumes = lib.mkDefault true;
+
+    percent = {
+      type         = lib.mkDefault 9;
+      green        = lib.mkDefault 60;
+      yellow       = lib.mkDefault 80;
+    };
   };
 
   diskio = {
-    type = "diskio";
-    key  = lib.mkDefault (padr "I/O");
+    type   = "diskio";
+    key    = lib.mkDefault (padr "I/O");
+    format = lib.mkDefault "{#bold_yellow}{size-read} R{#} ({#italic_white}{read-count}{#}) - {#bold_yellow}{size-written} W{#} ({#italic_white}{write-count}{#})";
   };
 
   de = {
@@ -147,7 +165,7 @@ let
   host = {
     type   = "host";
     key    = lib.mkDefault (padr "Host");
-    format = lib.mkDefault "{family} ({name})";
+    format = lib.mkDefault "{#bold_yellow}{family}{#} ({#italic_white}{name}{#})";
   };
 
   icons = {
@@ -168,7 +186,7 @@ let
   kernel = {
     type   = "kernel";
     key    = lib.mkDefault (padr "Kernel");
-    format = "{sysname} {release} ({arch}) ";
+    format = lib.mkDefault "{sysname} {#bold_yellow}{release}{#} ({#italic_white}{arch}{#}) ";
   };
 
   lm = {
@@ -177,8 +195,15 @@ let
   };
 
   loadavg = {
-    type = "loadavg";
-    key  = lib.mkDefault (padr "Load");
+    type     = "loadavg";
+    key      = lib.mkDefault (padr "Load");
+    compact  = lib.mkDefault true;
+    
+    percent = {
+      type   = lib.mkDefault 9;
+      green  = lib.mkDefault 60;
+      yellow = lib.mkDefault 25;
+    };
   };
 
   locale = {
@@ -197,8 +222,15 @@ let
   };
 
   memory = {
-    type = "memory";
-    key  = lib.mkDefault (padr "RAM");
+    type     = "memory";
+    key      = lib.mkDefault (padr "RAM");
+    format   = lib.mkDefault "{#bold_yellow}{used}{#} / {#bold_yellow}{total}{#} ({percentage})"; 
+
+    percent = {
+      type   = lib.mkDefault 9;
+      green  = lib.mkDefault 40;
+      yellow = lib.mkDefault 80;
+    };
   };
 
   monitor = {
@@ -229,7 +261,7 @@ let
   os = {
     type   = "os";
     key    = lib.mkDefault (padr "OS");
-    format = lib.mkDefault "{name} {version}";
+    format = lib.mkDefault "{name} {#italic_white}{version}{#}";
   };
 
   packages = {
@@ -277,8 +309,9 @@ let
   };
 
   shell = {
-    type = "shell";
-    key  = lib.mkDefault (padr "Shell");
+    type   = "shell";
+    key    = lib.mkDefault (padr "Shell");
+    format = lib.mkDefault "/bin/{process-name}";
   };
 
   sound = {
@@ -378,8 +411,8 @@ let
 
   section = name: {
     type   = "custom";
-    key    = " ";
-    format = "─── ${name} ───────────────";
+    key    = lib.mkDefault " ";
+    format = lib.mkDefault "─── ${name} ───────────────";
   };
 in
   {
@@ -483,37 +516,37 @@ in
         cpu
         gpu
         memory
+        battery
         shell
 
-        #separator
+        separator
 
-        #disk
-        #btrfs
-        #loadavg
-        #diskio
+        disk
+        loadavg
+        diskio
 
-        #separator
+        separator
 
-        #lm
-        #de
-        #wm
+        lm
+        de
+        wm
 
-        #display
-        #font
+        display
+        font
 
-        #separator
+        separator
   
-        #localip
-        #publicip
-        #dns
-        #netio
+        localip
+        publicip
+        dns
+        netio
           
-        #separator
+        separator
 
-        #uptime
-        #player
-        #media
-        #datetime
+        uptime
+        player
+        media
+        datetime
       ];
     };
   };
