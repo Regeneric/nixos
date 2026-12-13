@@ -18,7 +18,7 @@ case "$mode" in
         --expire-time="$((seconds * 1000))" \
         --action=yes=Yes --action=no=No \
         "Scheduled SMART self-test" \
-        "Start the $test self-test? Drives: $drives"); then
+        "Start the $test self-test?\nDrives: $drives"); then
         exit 0
       fi
 
