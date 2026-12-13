@@ -5,6 +5,8 @@
     ./brave.nix
     ./discord.nix
     ./fastfetch.nix
+
+    ./obsidian
   ];
 
   home.packages = with pkgs; [];
@@ -16,6 +18,6 @@
     fastfetch.enable = lib.mkDefault true;    # fastfetch.nix
     vesktop.enable   = lib.mkDefault true;    # discord.nix
     brave.enable     = lib.mkDefault true;    # brave.nix
-    obsidian.enable  = lib.mkDefault true;
+    obsidian.enable  = lib.mkDefault true;    # obsidian/default.nix
   };
 }

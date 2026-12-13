@@ -8,7 +8,6 @@
     ./firewall.nix
     ./firmware.nix
     ./fonts.nix
-    ./git.nix
     ./hkk-rebuild.nix
     ./journald.nix
     ./locale.nix

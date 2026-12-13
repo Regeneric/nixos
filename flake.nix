@@ -19,6 +19,9 @@
     plasma-manager.url = "github:nix-community/plasma-manager";
     plasma-manager.inputs.nixpkgs.follows = "nixpkgs";
     plasma-manager.inputs.home-manager.follows = "home-manager";
+
+    obsidian-extensions.url = "github:karaolidis/nix-obsidian-extensions";
+    obsidian-extensions.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs = { 
@@ -28,7 +31,8 @@
     disko, 
     sops-nix, 
     lanzaboote, 
-    plasma-manager
+    plasma-manager,
+    obsidian-extensions
   } :
   let
     patchedLanzaboote = nixpkgs.legacyPackages.x86_64-linux.applyPatches {
@@ -53,6 +57,10 @@
         lanzabooteModule
 
         {
+          nixpkgs.overlays = [
+            obsidian-extensions.overlays.default
+          ];
+
           home-manager.sharedModules = [
             plasma-manager.homeModules.plasma-manager
           ]; 
@@ -70,6 +78,10 @@
         lanzabooteModule
 
         {
+          nixpkgs.overlays = [
+            obsidian-extensions.overlays.default
+          ];
+
           home-manager.sharedModules = [
             plasma-manager.homeModules.plasma-manager
           ];
