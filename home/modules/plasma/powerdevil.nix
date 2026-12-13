@@ -20,7 +20,7 @@ in
 
     fullCharge.enable = lib.mkOption {
       type        = lib.types.bool;
-      default     = false;
+      default     = true;
       description = "Show the 'Charge to 100%' checkbox.";
     };
   };

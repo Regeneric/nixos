@@ -3,6 +3,12 @@
 let
   cfg    = config.hardware.battery.chargeThresholds;
   helper = "${python}/bin/python3 ${./power.py}";
+  restore = "${helper} restore ${toString cfg.start} ${toString cfg.stop}";
+
+  batteryConditions = [
+    "/sys/class/power_supply/BAT*/charge_control_start_threshold"
+    "/sys/class/power_supply/BAT*/charge_control_end_threshold"
+  ];
 
   plasmaIntegration =
     cfg.enable
@@ -58,9 +64,38 @@ in
         );
       };
 
-      services.udev.extraRules = lib.mkIf cfg.enable ''
-        ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT[0-9]*", TEST=="charge_control_start_threshold", TEST=="charge_control_end_threshold", ATTR{charge_control_start_threshold}="${toString cfg.start}", ATTR{charge_control_end_threshold}="${toString cfg.stop}"
-      '';
+      systemd.services.hkk-charge-thresholds = lib.mkIf cfg.enable {
+        description = "Apply battery charge thresholds";
+
+        wantedBy = [ "multi-user.target" ];
+
+        after = [
+          "systemd-modules-load.service"
+          "upower.service"
+        ];
+
+        before = [
+          "display-manager.service"
+          "hkk-charge-full.service"
+        ];
+
+        unitConfig = {
+          ConditionPathExistsGlob = batteryConditions;
+          ConditionPathExists     = "!/run/hkk-charge-full";
+        };
+
+        serviceConfig = {
+          Type             = "oneshot";
+          RemainAfterExit  = true;
+          RuntimeDirectory = "hkk-charge-thresholds";
+          ExecStart        = restore;
+
+          NoNewPrivileges = true;
+          PrivateTmp      = true;
+          ProtectHome     = true;
+          ProtectSystem   = "full";
+        };
+      };
     }
 
     (lib.mkIf plasmaIntegration {

@@ -13,5 +13,10 @@
     enable             = lib.mkDefault osConfig.services.desktopManager.plasma6.enable;
     overrideConfig     = lib.mkDefault true;
     immutableByDefault = lib.mkDefault true;
+
+    kscreenlocker = {
+      autoLock     = lib.mkDefault false;
+      lockOnResume = lib.mkDefault false;
+    };
   };
 }
