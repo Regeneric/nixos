@@ -14,6 +14,7 @@
       BraveP3AEnabled          = lib.mkDefault false;
       BraveStatsPingEnabled    = lib.mkDefault false;
       BraveWebDiscoveryEnabled = lib.mkDefault false;
+      SystemTitleBarEnabled    = lib.mkDefault true;
     };
 
     extraOptsRecommended = {

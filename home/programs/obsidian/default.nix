@@ -20,9 +20,12 @@
        };
 
        appearance = {
-         theme               = lib.mkDefault "obsidian";
+         theme               = lib.mkDefault "system";
+         cssTheme            = lib.mkDefault "";
+         nativeMenus         = lib.mkDefault true;
+         translucency        = lib.mkDefault false;
          baseFontSize        = lib.mkDefault 14;
-         accentColor         = lib.mkDefault "#89b4fa";
+         accentColor         = lib.mkDefault "";
          interfaceFontFamily = lib.mkDefault "Inter";
          textFontFamily      = lib.mkDefault "Inter";
          monospaceFontFamily = lib.mkDefault "JetBrains Mono";

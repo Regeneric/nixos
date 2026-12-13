@@ -7,34 +7,34 @@
 
   programs.obsidian.defaultSettings = {
     corePlugins = lib.mkDefault [
-      "backlink"
+      (import ./backlink.nix { inherit lib; })
       "bases"
       "bookmarks"
-      "canvas"
-      "command-palette"
-      (import ./daily-notes.nix { inherit lib; })   # daily-notes.nix
+      (import ./canvas.nix { inherit lib; })
+      (import ./command-pallete.nix { inherit lib; })
+      (import ./daily-notes.nix { inherit lib; })
       "editor-status"
       "file-explorer"
-      "file-recovery"
+      (import ./file-recovery.nix { inherit lib; })
       "footnotes"
       "global-search"
-      "graph"
-      "note-composer"
+      (import ./graph.nix { inherit lib; })
+      (import ./note-composer.nix { inherit lib; })
       "outgoing-link"    
       "outline"
-      "page-preview"
+      (import ./page-preview.nix { inherit lib; })
       "properties"                                  # properties.nix
       "slash-command"
-      "switcher"
+      (import ./switcher.nix { inherit lib; })
       "tag-pane"
-      (import ./templates.nix { inherit lib; })     # templates.nix
+      (import ./templates.nix { inherit lib; })
       "word-count"
       "workspaces"
     ];
     
-    communityPlugins = lib.mkDefault (with pkgs.obsidianPlugins; [
-      dataview
-      templater-obsidian
-    ]);
+    communityPlugins = lib.mkDefault [
+      (import ./dataview.nix { inherit lib pkgs; })
+      (import ./templater.nix { inherit lib pkgs; })
+    ];
   };
 }
