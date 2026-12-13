@@ -20,6 +20,7 @@ in
   });
 
   services.openssh = {
+    enable           = true;
     generateHostKeys = false;
 
     hostKeys = map (type: {

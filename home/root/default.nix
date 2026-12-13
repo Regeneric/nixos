@@ -1,6 +1,8 @@
+{ lib, ... }:
+
 {
   imports = [
-    ../modules/fastfetch.nix
+    ../programs/fastfetch.nix
     ../modules/git.nix
 
     ../modules/shell
