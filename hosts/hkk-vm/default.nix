@@ -24,7 +24,7 @@
     useGlobalPkgs   = true;
     useUserPackages = true;
     users.hkk       = ../../home/hkk/hkk-vm;
-    users.root      = ../../home/hkk/hkk-vm;
+    users.root      = ../../home/root;
   };
 
   # Copy the NixOS configuration file and link it from the resulting system

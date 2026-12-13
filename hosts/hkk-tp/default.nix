@@ -9,6 +9,8 @@
     ./disko.nix
     ./sops.nix
     ./ssh.nix
+    ./swap.nix
+
     ../../modules
   ];
 
@@ -20,7 +22,7 @@
     useGlobalPkgs   = true;
     useUserPackages = true;
     users.hkk       = ../../home/hkk/hkk-tp;
-    users.root      = ../../home/hkk/hkk-tp;
+    users.root      = ../../home/root;
   };
 
   # Copy the NixOS configuration file and link it from the resulting system
