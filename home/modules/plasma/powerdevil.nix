@@ -23,7 +23,7 @@ in
       batteryLevels = {
         lowLevel       = lib.mkDefault upower.percentageLow;
         criticalLevel  = lib.mkDefault upower.percentageCritical;
-        criticalAction = lib.mkDefault "nothig";
+        criticalAction = lib.mkDefault "nothing";
       };
 
       AC = lib.recursiveUpdate common {
