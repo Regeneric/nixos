@@ -58,33 +58,38 @@ in
               # Subvolumes are designed to be Snapper compatible
               subvolumes = {
                 "/@root" = {
-                  mountpoint = "/";
+                  mountpoint   = "/";
                   mountOptions = lib.mkDefault btrfsOptions;
                 };
 
                 "/@home" = {
-                  mountpoint = "/home";
+                  mountpoint   = "/home";
                   mountOptions = lib.mkDefault btrfsOptions;
                 };
 
                 "/@nix" = {
-                  mountpoint = "/nix";
+                  mountpoint   = "/nix";
                   mountOptions = lib.mkDefault btrfsOptions;
                 };
 
                 "/@var_log" = {
-                  mountpoint = "/var/log";
+                  mountpoint   = "/var/log";
                   mountOptions = lib.mkDefault btrfsOptions;
                 };
 
                 "/@snapshots" = {
-                  mountpoint = "/.snapshots";
+                  mountpoint   = "/.snapshots";
                   mountOptions = lib.mkDefault btrfsOptions;
                 };
 
                 "/@home_snapshots" = {
-                  mountpoint = "/home/.snapshots";
+                  mountpoint   = "/home/.snapshots";
                   mountOptions = lib.mkDefault btrfsOptions;
+                };
+
+                "/@swap" = {
+                  mountpoint   = "/swap";    # Onlu for SWAP file; default SWAP mechanism is Zram
+                  mountOptions = lib.mkDefault [ "noatime" "nodev" "nosuid" "noexec" ];
                 };
               };
             };
