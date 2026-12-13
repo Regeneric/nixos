@@ -11,7 +11,7 @@ in
 
       desktop           = lib.mkDefault "${home}/.local/share/desktop";
       documents         = lib.mkDefault "${home}/Documents";
-      download          = lib.mkDefault "${home}/Download";
+      download          = lib.mkDefault "${home}/Downloads";
       pictures          = lib.mkDefault "${home}/Pictures";
       projects          = lib.mkDefault "${home}/Projects";
 

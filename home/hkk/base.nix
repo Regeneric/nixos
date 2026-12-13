@@ -5,6 +5,7 @@
     ../modules/kwallet.nix
     ../modules/xdg.nix
 
+    ../modules/dolphin
     ../modules/plasma
     ../programs
   ];

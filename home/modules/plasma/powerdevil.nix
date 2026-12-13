@@ -1,0 +1,61 @@
+{ config, lib, osConfig, ... }:
+
+let
+  upower = osConfig.services.upower;
+
+  common = {
+    powerButtonAction   = lib.mkDefault "showLogoutScreen";
+    whenLaptopLidClosed = lib.mkDefault "sleep";
+    autoSuspend.action  = lib.mkDefault "sleep";
+  };
+in
+{
+  options.programs.plasma.powerdevil.enable = lib.mkOption {
+    type        = lib.types.bool;
+    default     = false;
+    description = "Apply shared PowerDevil settings.";
+  };
+
+  config = lib.mkIf config.programs.plasma.powerdevil.enable {
+    programs.plasma.powerdevil = {
+      general.pausePlayersOnSuspend = lib.mkDefault true;
+
+      batteryLevels = {
+        lowLevel       = lib.mkDefault upower.percentageLow;
+        criticalLevel  = lib.mkDefault upower.percentageCritical;
+        criticalAction = lib.mkDefault "nothig";
+      };
+
+      AC = lib.recursiveUpdate common {
+        powerProfile               = lib.mkDefault "performance";
+        dimDisplay.enable          = lib.mkDefault false;
+        turnOffDisplay.idleTimeout = lib.mkDefault "never";
+        autoSuspend.idleTimeout    = lib.mkDefault (180 * 60);
+
+        inhibitLidActionWhenExternalMonitorConnected = lib.mkDefault true; 
+      };
+
+      battery = lib.recursiveUpdate common {
+        powerProfile               = lib.mkDefault "balanced";
+        dimDisplay.enable          = lib.mkDefault true;
+        dimDisplay.idleTimeout     = lib.mkDefault (15 * 60);
+        turnOffDisplay.idleTimeout = lib.mkDefault (60 * 60);
+        autoSuspend.idleTimeout    = lib.mkDefault (90 * 60);
+
+        inhibitLidActionWhenExternalMonitorConnected = lib.mkDefault true;
+      };
+
+      lowBattery = lib.recursiveUpdate common {
+        powerProfile               = lib.mkDefault "powerSaving";
+        displayBrightness          = lib.mkDefault 25;
+        keyboardBrightness         = lib.mkDefault 0;
+        dimDisplay.enable          = lib.mkDefault true;
+        dimDisplay.idleTimeout     = lib.mkDefault (5 * 60);
+        turnOffDisplay.idleTimeout = lib.mkDefault (10 * 60);
+        autoSuspend.idleTimeout    = lib.mkDefault (15 * 60);
+
+        inhibitLidActionWhenExternalMonitorConnected = lib.mkDefault false;
+      };
+    };
+  };
+}

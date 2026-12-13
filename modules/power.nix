@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 
 {
   powerManagement.enable = lib.mkDefault true;
@@ -8,8 +8,8 @@
     enable                 = lib.mkDefault true;
     usePercentageForPolicy = lib.mkDefault true;
     percentageLow          = lib.mkDefault 20;
-    percentageCritical     = lib.mkDefault 5;
-    percentageAction       = lib.mkDefault 2;
-    criticalPowerAction    = lib.mkDefault "PowerOff";
+    percentageCritical     = lib.mkDefault 10;
+    percentageAction       = lib.mkDefault 5;
+    criticalPowerAction    = lib.mkDefault (if config.swapFile.enable then "Hibernate" else "PowerOff");
   };
 }
