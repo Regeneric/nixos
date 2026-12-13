@@ -8,6 +8,7 @@
     ./hardware-configuration.nix
     ./bluetooth.nix
     ./disko.nix
+    ./smart.nix
     ./sops.nix
     ./ssh.nix
     ./u2f.nix
