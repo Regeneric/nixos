@@ -28,5 +28,6 @@
 
     ./networking
     ./programs
+    ./smart
   ];
 }
