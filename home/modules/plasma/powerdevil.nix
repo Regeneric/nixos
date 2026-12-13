@@ -1,6 +1,7 @@
 { config, lib, osConfig, ... }:
 
 let
+  cfg    = config.programs.plasma.powerdevil;
   upower = osConfig.services.upower;
 
   common = {
@@ -10,13 +11,25 @@ let
   };
 in
 {
-  options.programs.plasma.powerdevil.enable = lib.mkOption {
-    type        = lib.types.bool;
-    default     = false;
-    description = "Apply shared PowerDevil settings.";
+  options.programs.plasma.powerdevil = {
+    enable = lib.mkOption {
+      type        = lib.types.bool;
+      default     = false;
+      description = "Apply shared PowerDevil settings.";
+    };
+
+    fullCharge.enable = lib.mkOption {
+      type        = lib.types.bool;
+      default     = false;
+      description = "Show the 'Charge to 100%' checkbox.";
+    };
   };
 
   config = lib.mkIf config.programs.plasma.powerdevil.enable {
+    xdg.configFile."hkk/charge-full" = lib.mkIf cfg.fullCharge.enable {
+      text = "enabled\n";
+    };
+
     programs.plasma.powerdevil = {
       general.pausePlayersOnSuspend = lib.mkDefault true;
 

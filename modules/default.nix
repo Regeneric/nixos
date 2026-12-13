@@ -17,7 +17,6 @@
     ./pam.nix
     ./plasma.nix
     ./plymouth.nix
-    ./power.nix
     ./secure-boot.nix
     ./snapshots.nix
     ./sops.nix
@@ -25,6 +24,7 @@
     ./users.nix
 
     ./networking
+    ./power
     ./programs
     ./ssh
     ./smart

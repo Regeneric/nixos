@@ -1,0 +1,90 @@
+--- a/applets/batterymonitor/PopupDialog.qml
++++ b/applets/batterymonitor/PopupDialog.qml
+@@ -9,2 +9,3 @@
+ import QtQuick
++import org.kde.plasma.private.batterymonitor
+ 
+@@ -20,2 +21,12 @@
+     property int chargeStopThreshold
++    property int fullChargeState: -1
++
++    ChargeOverride { id: chargeOverride }
++    Timer {
++        interval: 1000
++        running: dialog.visible
++        repeat: true
++        triggeredOnStart: true
++        onTriggered: dialog.fullChargeState = chargeOverride.state()
++    }
+     property bool isManuallyInhibited
+@@ -89,2 +100,11 @@
+ 
++                PlasmaComponents3.CheckBox {
++                    text: "Charge to 100%"
++                    visible: dialog.fullChargeState >= 0
++                    enabled: dialog.pluggedIn
++                    checked: dialog.fullChargeState === 1
++                    nextCheckState: function() { return checkState }
++                    onClicked: chargeOverride.request(dialog.fullChargeState === 0)
++                }
++
+                 PowerProfileItem {
+@@ -136,3 +156,3 @@
+                 pluggedIn: dialog.pluggedIn
+-                chargeStopThreshold: dialog.chargeStopThreshold
++                chargeStopThreshold: dialog.fullChargeState === 1 ? 100 : dialog.chargeStopThreshold
+ 
+--- a/applets/batterymonitor/plugin/CMakeLists.txt
++++ b/applets/batterymonitor/plugin/CMakeLists.txt
+@@ -6,2 +6,3 @@
+ target_sources(batterymonitorplugin PRIVATE
++        chargeoverride.h
+         powerprofilescontrol.cpp powerprofilescontrol.h
+--- /dev/null
++++ b/applets/batterymonitor/plugin/chargeoverride.h
+@@ -0,0 +1,45 @@
++#pragma once
++#include <QObject>
++#include <QDBusConnection>
++#include <QDBusMessage>
++#include <QDir>
++#include <QFile>
++#include <QStandardPaths>
++#include <qqmlregistration.h>
++
++class ChargeOverride : public QObject
++{
++    Q_OBJECT
++    QML_ELEMENT
++
++public:
++    Q_INVOKABLE int state() const
++    {
++        const QDir config(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
++        if (!config.exists(QStringLiteral("hkk/charge-full"))) {
++            return -1;
++        }
++
++        const QDir supplies(QStringLiteral("/sys/class/power_supply"));
++        const auto names = supplies.entryList({QStringLiteral("BAT[0-9]*")}, QDir::Dirs);
++        for (const auto &name : names) {
++            const QDir battery(supplies.filePath(name));
++            if (battery.exists(QStringLiteral("charge_control_start_threshold"))
++                && battery.exists(QStringLiteral("charge_control_end_threshold"))) {
++                return QFile::exists(QStringLiteral("/run/hkk-charge-full/active")) ? 1 : 0;
++            }
++        }
++        return -1;
++    }
++
++    Q_INVOKABLE void request(bool enable)
++    {
++        auto msg = QDBusMessage::createMethodCall(
++            QStringLiteral("org.freedesktop.systemd1"),
++            QStringLiteral("/org/freedesktop/systemd1"),
++            QStringLiteral("org.freedesktop.systemd1.Manager"),
++            enable ? QStringLiteral("StartUnit") : QStringLiteral("StopUnit"));
++        msg << QStringLiteral("hkk-charge-full.service") << QStringLiteral("replace");
++        QDBusConnection::systemBus().send(msg);
++    }
++};
