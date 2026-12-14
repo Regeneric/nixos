@@ -3,8 +3,10 @@
 {
   imports = [
     ./baloo.nix
+    ./display.nix
     ./kscreenlocker.nix
     ./kwallet.nix
+    ./mouse.nix
     ./notifications.nix
     ./plasma-look.nix
     ./plasma-panels.nix

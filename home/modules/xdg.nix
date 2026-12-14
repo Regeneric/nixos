@@ -5,6 +5,9 @@ let
 in
 {
   xdg = {
+    configFile."mimeapps.list".force            = true;
+    dataFile."applications/mimeapps.list".force = true;
+
     userDirs = {
       enable            = lib.mkDefault true;
       createDirectories = lib.mkDefault true;
