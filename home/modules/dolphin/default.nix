@@ -3,6 +3,7 @@
 {
   imports = [
     ./places.nix
+    ./trash.nix
   ];
 
   hkk.dolphin.places = {

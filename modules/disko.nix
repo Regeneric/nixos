@@ -6,9 +6,18 @@ let
     "noatime"
     "discard=async"
   ];
+
+  tmpOptions = btrfsOptions ++ [
+    "nodev"
+    "nosuid"
+  ];
 in
 {
   services.fstrim.enable = lib.mkDefault true;
+
+  systemd.tmpfiles.rules = [
+    "z /home/hkk/.cache 0700 hkk users -"
+  ];
 
   disko.devices.disk.main = {
     type = "disk";
@@ -75,6 +84,21 @@ in
                 "/@var_log" = {
                   mountpoint   = "/var/log";
                   mountOptions = lib.mkDefault btrfsOptions;
+                };
+
+                "/@tmp" = {
+                  mountpoint   = "/tmp";
+                  mountOptions = lib.mkDefault tmpOptions;
+                };
+
+                "/@var_tmp" = {
+                  mountpoint   = "/var/tmp";
+                  mountOptions = lib.mkDefault tmpOptions;
+                };
+
+                "/@cache_hkk" = {
+                  mountpoint   = "/home/hkk/.cache";
+                  mountOptions = lib.mkDefault tmpOptions;
                 };
 
                 "/@snapshots" = {

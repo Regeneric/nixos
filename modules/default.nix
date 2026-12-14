@@ -4,6 +4,7 @@
     ./bluetooth.nix
     ./boot.nix
     ./btrfs.nix
+    ./coredump.nix
     ./disko.nix
     ./firewall.nix
     ./firmware.nix
