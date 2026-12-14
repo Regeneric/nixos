@@ -52,7 +52,7 @@ in
         tapDragLock           = lib.mkDefault false;
         disableWhileTyping    = lib.mkDefault true;
         scrollMethod          = lib.mkDefault "twoFingers";
-        rightClickMethod      = lib.mkDefaukt "twoFingers";
+        rightClickMethod      = lib.mkDefault "twoFingers";
       };
 
       mice = lib.optional (cfg.trackpoint != null) {
