@@ -6,7 +6,6 @@
     ./btrfs.nix
     ./coredump.nix
     ./disko.nix
-    ./firewall.nix
     ./firmware.nix
     ./fonts.nix
     ./hkk-rebuild.nix
@@ -23,6 +22,7 @@
     ./swap.nix
     ./users.nix
 
+    ./firewall
     ./networking
     ./pam
     ./power

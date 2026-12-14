@@ -110,7 +110,7 @@ in
           strongswan = prev.strongswan.overrideAttrs (old: {
             configureFlags = (old.configureFlags or []) ++ [
               "--enable-ikev1"
-            ];
+            ] ++ lib.optional config.services.resolved.enable "--disable-resolve";
           });
         })
       ];
