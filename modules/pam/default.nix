@@ -5,6 +5,7 @@ let
 in
 {
   imports = [
+    ./admin-password.nix
     ./u2f.nix
   ];
 
@@ -17,14 +18,14 @@ in
     
     security.pam.services.sddm-autologin.rules.auth = {
       systemd_loadkey = {
-        order = autologin.rules.auth.permit.order + 10;
-        control = "optional";
+        order      = autologin.rules.auth.permit.order + 10;
+        control    = "optional";
         modulePath = "${config.systemd.package}/lib/security/pam_systemd_loadkey.so";
       };
 
       kwallet = {
-        order = autologin.rules.auth.permit.order + 20;
-        control = "optional";
+        order      = autologin.rules.auth.permit.order + 20;
+        control    = "optional";
 	modulePath = "${config.security.pam.services.login.kwallet.package}/lib/security/pam_kwallet5.so";
       };
     };

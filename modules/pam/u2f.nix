@@ -33,7 +33,7 @@ in
   };
 
   environment.etc."u2f-mappings" = {
-    source = ../secrets/u2f-mappings;
+    source = ../../secrets/u2f-mappings;
     mode   = "0444";
   };
 

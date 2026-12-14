@@ -6,6 +6,7 @@
 {
   imports = [
     ./hardware-configuration.nix
+    ./admin-password.nix
     ./disko.nix
     ./sops.nix
     ./ssh.nix

@@ -14,7 +14,6 @@
     ./nix.nix
     ./ntp.nix
     ./packages.nix
-    ./pam.nix
     ./plasma.nix
     ./plymouth.nix
     ./secure-boot.nix
@@ -24,6 +23,7 @@
     ./users.nix
 
     ./networking
+    ./pam
     ./power
     ./programs
     ./ssh
