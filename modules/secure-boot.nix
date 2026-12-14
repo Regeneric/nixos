@@ -68,10 +68,8 @@ in
 
   systemd.services.hkk-tpm-resume = lib.mkIf enabled {
     description = "Resume pending TPM recovery";
-
-    wantedBy = [ "multi-user.target" ];
-
-    wants = agents;
+    wantedBy    = [ "multi-user.target" ];
+    wants       = agents;
 
     after = [
       "local-fs.target"
@@ -108,8 +106,7 @@ in
 
   system.build.hkkTpmRecovery = lib.mkIf enabled (
     pkgs.symlinkJoin {
-      name = "hkk-tpm-recovery";
-
+      name  = "hkk-tpm-recovery";
       paths = [
         tools
         config.systemd.units."hkk-tpm-resume.service".unit

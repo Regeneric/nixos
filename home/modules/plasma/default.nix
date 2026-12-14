@@ -2,9 +2,14 @@
 
 {
   imports = [
+    ./baloo.nix
+    ./kwallet.nix
+    ./notifications.nix
     ./plasma-look.nix
     ./plasma-panels.nix
     ./powerdevil.nix
+    ./spectacle.nix
+    ./touchpad.nix
 
     ./widgets/plasma-ipsec.nix
   ];
