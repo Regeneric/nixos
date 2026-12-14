@@ -6,6 +6,7 @@ in
 {
   imports = [
     ./admin-password.nix
+    ./fingerprint.nix
     ./u2f.nix
   ];
 

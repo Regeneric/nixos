@@ -8,6 +8,7 @@
     ./hardware-configuration.nix
     ./admin-password.nix
     ./disko.nix
+    ./fingerprint.nix
     ./sops.nix
     ./ssh.nix
     ./swap.nix
