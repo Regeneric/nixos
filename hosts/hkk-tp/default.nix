@@ -9,6 +9,7 @@
     ./admin-password.nix
     ./disko.nix
     ./fingerprint.nix
+    ./pihole.nix
     ./sops.nix
     ./ssh.nix
     ./swap.nix

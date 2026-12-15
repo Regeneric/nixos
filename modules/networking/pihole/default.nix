@@ -14,6 +14,8 @@ in
 {
   imports = [
     ./admin.nix
+    ./captive-portal.nix
+    ./https.nix
   ];
 
   options.networking.pihole = { 
@@ -49,8 +51,10 @@ in
 
       config = {
         imports = [
+          ./lists.nix
           ./pihole.nix
           ./unbound.nix
+          ./whitelist.nix
         ];
 
         networking = {

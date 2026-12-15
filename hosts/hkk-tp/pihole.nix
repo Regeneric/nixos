@@ -1,0 +1,3 @@
+{
+  networking.pihole.enable = true;
+}

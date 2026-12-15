@@ -25,6 +25,10 @@ let
       [ piholeAddress ]
       (builtins.readFile ./pihole.nft)
   );
+
+  captivePortalRules = lib.optionalString piholeEnabled (
+    builtins.readFile ./captive-portal.nft
+  );
 in
 {
   networking.firewall.enable       = lib.mkDefault true;
@@ -32,12 +36,12 @@ in
   networking.nftables.checkRuleset = lib.mkDefault false;
 
   networking.nftables.tables = {
-    hkk_dns = lib.mkIf vpnEnabled {
+    hkk_dns = lib.mkIf (vpnEnabled || piholeEnabled) {
       family = lib.mkDefault "inet";
 
-      content = lib.replaceStrings
-        [ "@ipsecRules@" "@piholeRules@" ]
-        [ ipsecRules piholeRules ]
+      content = captivePortalRules + "\n" + lib.replaceStrings
+        [ "@captivePortalRules@" "@ipsecRules@" "@piholeRules@" ]
+        [ captivePortalRules ipsecRules piholeRules ]
         (builtins.readFile ./dns.nft);
     };  
   };

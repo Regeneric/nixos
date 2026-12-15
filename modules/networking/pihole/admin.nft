@@ -1,2 +1,2 @@
 # Allow Pi-hole administration from the container host.
-iifname "eth0" ip saddr @hostAddress@ tcp dport 80 counter accept
+iifname "eth0" ip saddr @hostAddress@ tcp dport 443 counter accept

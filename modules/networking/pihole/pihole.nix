@@ -21,15 +21,6 @@
 
       misc.readOnly = lib.mkDefault true;
     };
-
-    lists = lib.mkDefault [
-      {
-        url         = "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts";
-        type        = "block";
-        enabled     = true;
-        description = "StevenBlack Unified Hosts";
-      }
-    ];
   };
 
   services.pihole-web = {

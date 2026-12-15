@@ -1,0 +1,9 @@
+# Temporary DHCP DNS exceptions for captive portals.
+# Each entry consists of an interface index and an IPv4 address.
+
+set portal_dns4 {
+    type iface_index . ipv4_addr
+    flags timeout
+    timeout 5m
+    size 8
+}
