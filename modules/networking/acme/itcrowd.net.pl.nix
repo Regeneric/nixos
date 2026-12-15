@@ -22,7 +22,7 @@ in
       credentialFiles.CF_DNS_API_TOKEN_FILE = config.sops.secrets."cloudflare/itc-token".path;
     };
 
-    systemd.services."acme-order-renew-${zone}".after = lib.optional config.sops.useSystemdActivation "sops-install-sercrets.service";
+    systemd.services."acme-order-renew-${zone}".after = lib.optional config.sops.useSystemdActivation "sops-install-secrets.service";
 
     assertions = [
       {

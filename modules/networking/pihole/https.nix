@@ -1,6 +1,7 @@
 { config, lib, ... }:
 
 let
+  cfg     = config.networking.pihole;
   zone    = "itcrowd.net.pl";
   domain  = "dns.${zone}";
   address = config.containers.pihole.localAddress;
@@ -8,9 +9,18 @@ let
   mount   = "/run/pihole-acme";
 in
 {
-  config = lib.mkIf config.networking.pihole.enable (lib.mkMerge [
+  options.networking.pihole.https = lib.mkEnableOption "HTTPS for the admin panel connections.";
+
+  config = lib.mkIf (cfg.enable && cfg.https) (lib.mkMerge [
     {
       networking.acme.${zone}.enable = lib.mkDefault true;
+
+      assertions = [
+        {
+          assertion = config.networking.acme.${zone}.enable;
+          message   = "Pi-hole HTTPS requires ACME for ${zone}.";
+        }
+      ];
     }
 
     (lib.mkIf config.networking.acme.${zone}.enable {

@@ -4,6 +4,7 @@ let
   cfg         = config.networking.pihole;
   hostAddress = config.containers.pihole.hostAddress;
   envFile     = "/run/pihole-admin.env";
+  port        = if cfg.https then 443 else 80;
 in
 {
   config = lib.mkIf cfg.enable {
@@ -45,8 +46,8 @@ in
         };
 
         networking.firewall.extraInputRules = lib.replaceStrings
-          [ "@hostAddress@" ]
-          [ hostAddress ]
+          [ "@hostAddress@" "@port@" ]
+          [ hostAddress (toString port) ]
           (builtins.readFile ./admin.nft);
       };
     };
