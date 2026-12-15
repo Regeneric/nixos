@@ -52,6 +52,7 @@ in
       config = {
         imports = [
           ./lists.nix
+          ./logs.nix
           ./pihole.nix
           ./unbound.nix
           ./whitelist.nix
