@@ -1,0 +1,5 @@
+# Allow corporate DNS queries through IPsec.
+meta mark @dnsMark@ meta l4proto { tcp, udp } th dport 53 rt ipsec exists counter accept
+
+# Reject corporate DNS queries outside IPsec.
+meta mark @dnsMark@ meta l4proto { tcp, udp } th dport 53 counter reject

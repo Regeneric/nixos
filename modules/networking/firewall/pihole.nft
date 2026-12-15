@@ -1,0 +1,8 @@
+# Allow local DNS resolution.
+oifname "lo" meta l4proto { tcp, udp } th dport 53 counter accept
+
+# Allow DNS queries to the local Pi-hole container.
+oifname "ve-pihole" ip daddr @piholeAddress@ meta l4proto { tcp, udp } th dport 53 counter accept
+
+# Reject direct DNS, DNS over TLS and DNS over QUIC.
+meta l4proto { tcp, udp } th dport { 53, 853 } counter reject

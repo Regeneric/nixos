@@ -1,9 +1,0 @@
-chain output {
-    type filter hook output priority filter; policy accept;
-
-    # Allow corporate DNS queries through IPsec.
-    meta mark @dnsMark@ rt ipsec exists counter accept
-
-    # Reject corporate DNS queries outside IPsec.
-    meta mark @dnsMark@ counter reject
-}

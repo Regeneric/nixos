@@ -1,14 +1,24 @@
 { config, lib, ... }:
 
 let
-  vpnEnabled = config.services.strongswan.enable && config.services.resolved.enable;
-  secret     = key: config.sops.placeholder."vpn/dns/${key}";
+  vpnEnabled    = config.services.strongswan.enable && config.services.resolved.enable;
+  secret        = key: config.sops.placeholder."vpn/dns/${key}";
+
+  piholeEnabled = config.networking.pihole.enable;
+  piholeAddress = config.containers.pihole.localAddress;
 in
 {
+  networking.networkmanager = lib.mkIf piholeEnabled {
+    dns = lib.mkForce "none";
+    settings.main.systemd-resolved = lib.mkDefault false;
+  };
+
   services.resolved = {
     enable = lib.mkDefault true;
 
     settings.Resolve = {
+      DNS                = lib.mkIf piholeEnabled (lib.mkDefault [ piholeAddress ]);
+      Domains            = lib.mkIf piholeEnabled (lib.mkDefault [ "~." ]);
       Cache              = lib.mkDefault true;
       CacheFromLocalhost = lib.mkDefault false;
       DNSSEC             = lib.mkDefault false;
@@ -17,7 +27,7 @@ in
       MulticastDNS       = lib.mkDefault "resolve";
       DNSStubListener    = lib.mkDefault true;
       ReadEtcHosts       = lib.mkDefault true;
-      FallbackDNS        = lib.mkDefault "1.1.1.1";
+      FallbackDNS        = lib.mkDefault (if piholeEnabled then "" else "1.1.1.1");
     };
 
     dnsDelegates = lib.mkIf vpnEnabled {

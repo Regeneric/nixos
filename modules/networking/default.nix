@@ -3,6 +3,9 @@
 {
   imports = [
     ./dns.nix
+
+    ./firewall
+    ./pihole
     ./vpn-ipsec
   ];
 

@@ -1,0 +1,7 @@
+chain output {
+    type filter hook output priority filter; policy accept;
+
+    @ipsecRules@
+
+    @piholeRules@
+}

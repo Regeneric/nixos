@@ -22,7 +22,6 @@
     ./swap.nix
     ./users.nix
 
-    ./firewall
     ./networking
     ./pam
     ./power
