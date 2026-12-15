@@ -12,6 +12,10 @@ let
   cfg = config.networking.pihole;
 in
 {
+  imports = [
+    ./admin.nix
+  ];
+
   options.networking.pihole = { 
     enable = lib.mkEnableOption "Local Pi-Hole container";
   };
