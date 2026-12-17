@@ -24,57 +24,34 @@
     obsidian-extensions.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = { 
-    self, 
-    nixpkgs, 
-    home-manager, 
-    disko, 
-    sops-nix, 
-    lanzaboote, 
+  outputs = {
+    self,
+    nixpkgs,
+    home-manager,
+    disko,
+    sops-nix,
+    lanzaboote,
     plasma-manager,
     obsidian-extensions
-  } :
+  }:
   let
     patchedLanzaboote = nixpkgs.legacyPackages.x86_64-linux.applyPatches {
       name    = "lanzaboote-strict";
       src     = lanzaboote.outPath;
       patches = [ ./patches/lanzaboote.patch ];
-    }; 
+    };
 
     lanzabooteModule = { pkgs, lib, ... }: {
       imports = [ "${patchedLanzaboote}/nix/modules/lanzaboote.nix" ];
-
       boot.lanzaboote.package = lib.mkDefault lanzaboote.packages.${pkgs.stdenv.hostPlatform.system}.lzbt;
     };
-  in {
-    nixosConfigurations.hkk-vm = nixpkgs.lib.nixosSystem {
+
+    mkHost = name: nixpkgs.lib.nixosSystem {
       modules = [
-        ./hosts/hkk-vm
+        ./hosts/${name}
         home-manager.nixosModules.home-manager
         disko.nixosModules.disko
         sops-nix.nixosModules.sops
-        # lanzaboote.nixosModules.lanzaboote
-        lanzabooteModule
-
-        {
-          nixpkgs.overlays = [
-            obsidian-extensions.overlays.default
-          ];
-
-          home-manager.sharedModules = [
-            plasma-manager.homeModules.plasma-manager
-          ]; 
-        }
-      ];
-    };
-
-    nixosConfigurations.hkk-tp = nixpkgs.lib.nixosSystem {
-      modules = [
-        ./hosts/hkk-tp
-        home-manager.nixosModules.home-manager
-        disko.nixosModules.disko
-        sops-nix.nixosModules.sops
-        # lanzaboote.nixosModules.lanzaboote
         lanzabooteModule
 
         {
@@ -88,6 +65,13 @@
         }
       ];
     };
+  in
+  {
+    nixosConfigurations = nixpkgs.lib.genAttrs [
+      "hkk-vm"
+      "hkk-tp"
+      "hkk-pc"
+    ] mkHost;
 
     packages.x86_64-linux = {
       hkk-restore = import ./packages/hkk-restore {

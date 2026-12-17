@@ -42,7 +42,7 @@ let
     unitConfig.ConditionUser = map (user: "|${user}") cfg.users;
   };
 
-  acCondition = lib.optionalAttrs cfg.acPowerOnly {ConditionACPower = true;};
+  acCondition = lib.optionalAttrs cfg.acPowerOnly { ConditionACPower = true; };
 
   # Device paths use the restricted character set declared below.
   exec = args: lib.concatStringsSep " " ([ (lib.getExe runner) ] ++ args ++ cfg.devices);
@@ -70,8 +70,9 @@ in
     };
 
     devices = mkOption {
-      type    = types.nonEmptyListOf (types.strMatching "/dev/[a-zA-Z0-9_./:+-]+");
-      default = [ config.disko.devices.disk.main.device ];
+      type        = types.nonEmptyListOf (types.strMatching "/dev/[a-zA-Z0-9_./:+-]+");
+      default     = lib.unique (map (disk: disk.device) (lib.attrValues config.disko.devices.disk));
+      description = "Devices selected for SMART self-tests. Defaults to all disks declared in Disko.";
     };
 
     users = mkOption {

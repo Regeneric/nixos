@@ -53,7 +53,7 @@ in
         TIMELINE_LIMIT_WEEKLY    = lib.mkDefault "2-4";
         TIMELINE_LIMIT_MONTHLY   = lib.mkDefault "1-3";
         TIMELINE_LIMIT_QUARTERLY = lib.mkDefault 0;
-        TIMELINE_LIMIT_YEARLY    = lib.mkDefault 0;      
+        TIMELINE_LIMIT_YEARLY    = lib.mkDefault 0;
       };
     };
   };

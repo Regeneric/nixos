@@ -1,7 +1,8 @@
 keys:
-  - &admin age1rjr76tzf9aqns26ca5g95vxftdzh6v2u2utwv8e7n3zptgm7xa5spr068l
+  - &admin  age1rjr76tzf9aqns26ca5g95vxftdzh6v2u2utwv8e7n3zptgm7xa5spr068l
   - &hkk-vm age1ljpdg2nhxlhpj62j4laktm0tpqtac6vlp24cfzpjant5j5qdfc9sn5ll4k
   - &hkk-tp age1yns49gkkhx8st47rj83pryut5u9ltjja0rp7rthrmtyhp92g9cuslkkuex
+  - &hkk-pc age1g4vqn8d0ak78m98kjety7afe8vltkj60aun3gj4qj2879fnyru7qjaer9y
 
 creation_rules:
   - path_regex: ^secrets/(common\.yaml|ssh-config\.enc)$
@@ -10,6 +11,7 @@ creation_rules:
           - *admin
           - *hkk-vm
           - *hkk-tp
+          - *hkk-pc
 
   - path_regex: ^secrets/hkk-vm(-ssh-host)?\.yaml$
     key_groups:
@@ -22,3 +24,9 @@ creation_rules:
       - age:
           - *admin
           - *hkk-tp
+
+  - path_regex: ^secrets/hkk-pc(-ssh-host)?\.yaml$
+    key_groups:
+      - age:
+          - *admin
+          - *hkk-pc

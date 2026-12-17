@@ -3,9 +3,7 @@
     ./audio.nix
     ./bluetooth.nix
     ./boot.nix
-    ./btrfs.nix
     ./coredump.nix
-    ./disko.nix
     ./firmware.nix
     ./fonts.nix
     ./hkk-rebuild.nix
@@ -17,9 +15,7 @@
     ./plasma.nix
     ./plymouth.nix
     ./secure-boot.nix
-    ./snapshots.nix
     ./sops.nix
-    ./swap.nix
     ./users.nix
 
     ./networking
@@ -27,6 +23,6 @@
     ./power
     ./programs
     ./ssh
-    ./smart
+    ./storage
   ];
 }

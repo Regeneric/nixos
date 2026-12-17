@@ -1,6 +1,24 @@
 mode=$1
 shift
 
+filter_devices() {
+  local disk
+  devices=()
+
+  for disk in "$@"; do
+    if [[ -b "$disk" || -c "$disk" ]]; then
+      devices+=("$disk")
+    else
+      printf 'Skipping unavailable device: %s\n' "$disk"
+    fi
+  done
+
+  if (( ${#devices[@]} == 0 )); then
+    printf 'No available devices for SMART self-tests.\n'
+    exit 0
+  fi
+}
+
 case "$mode" in
   prompt)
     unit=$1
@@ -9,8 +27,10 @@ case "$mode" in
     seconds=$4
     shift 4
 
+    filter_devices "$@"
+
     if [[ "$confirmation" == true ]]; then
-      drives=$(printf '%s\n' "$@" | sed 's|.*/||' | paste -sd ',' -)
+      drives=$(printf '%s\n' "${devices[@]}" | sed 's|.*/||' | paste -sd ',' -)
 
       if ! answer=$(timeout "${seconds}s" notify-send \
         --app-name=SMART \
@@ -37,7 +57,9 @@ case "$mode" in
     shift
     status=0
 
-    for disk in "$@"; do
+    filter_devices "$@"
+
+    for disk in "${devices[@]}"; do
       probe_status=0
       info=$(smartctl -j -c -l selftest "$disk") || probe_status=$?
 

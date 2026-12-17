@@ -18,9 +18,7 @@
 
   networking.hostName                 = "hkk-vm";
   boot.initrd.systemd.emergencyAccess = false;
-  hkk.sops.tpm.enable                 = true;    # SOPS with TPM is opt-in
-
-
+  
   home-manager = {
     useGlobalPkgs   = true;
     useUserPackages = true;
