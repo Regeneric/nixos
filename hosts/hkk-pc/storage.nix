@@ -1,3 +1,8 @@
+{ config, ... }:
+
+let
+  inherit (config.hkk.storage) luks mounts;
+in
 {
   hkk.storage.luks.autoUnlock = {
     enable = true;
@@ -12,6 +17,25 @@
     # Explicit flag to forbid auto unlocking
     manualOnly = {
       intel = [ "rescue" ];
+    };
+  };
+
+  # Prompt for LUKS password if auto unlock isn't possible
+  hkk.storage.luks.prompt = {
+    enable = true;
+
+    groups = {
+      work = {
+        devices      = mounts.work.devices;
+        priority     = 10;
+        unlessExists = luks.containers.disks.image;
+      };
+
+      storage = {
+        devices      = mounts.storage.devices;
+        priority     = 20;
+        unlessExists = luks.containers.disks.image;
+      };
     };
   };
 

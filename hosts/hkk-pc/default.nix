@@ -10,6 +10,7 @@
     ./disko.nix
     ./pihole.nix
     ./rescue.nix
+    ./secure-boot.nix
     ./sops.nix
     ./storage.nix
     ./ssh.nix

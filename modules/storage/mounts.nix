@@ -6,6 +6,7 @@ let
 
   cfg    = config.hkk.storage.mounts;
   unlock = config.hkk.storage.luks.autoUnlock;
+  prompt = config.hkk.storage.luks.prompt;
   path   = types.strMatching "/.+";
 
   groupType = types.submodule {
@@ -40,12 +41,19 @@ let
     };
   };
 
+  usesAutoUnlock = d:
+    d.isLuks && !d.luks.initrdUnlock && unlock.enable &&
+    lib.elem d.partition (unlock.devices.${d.disk} or []);
+
+  usesPrompt = d:
+    prompt.enable && lib.any (g:
+      g.enable && lib.elem d.partition (g.devices.${d.disk} or [])
+    ) (lib.attrValues prompt.groups);
+
   canUnlock = d:
     !d.isLuks || (
       !(lib.elem d.partition (unlock.manualOnly.${d.disk} or [])) &&
-      (d.luks.initrdUnlock || (
-        unlock.enable && lib.elem d.partition (unlock.devices.${d.disk} or [])
-      ))
+      (d.luks.initrdUnlock || usesAutoUnlock d || usesPrompt d)
     );
 
   deviceChecks = name: devices:
@@ -56,7 +64,7 @@ let
       }
       {
         assertion = canUnlock d;
-        message   = "Mounts '${name}': cannot automatically unlock '${d.id}'.";
+        message   = "Mounts '${name}': no permitted unlock method for '${d.id}'.";
       }
     ]) devices;
 
@@ -171,7 +179,7 @@ let
       source = lib.head group.sources;
       rawDevices = map (d: d.mountDevice) (lib.filter (d: !d.isLuks) group.devices);
       unlockUnits = map (d: "systemd-cryptsetup@${utils.escapeSystemdPath d.luks.name}.service")
-        (lib.filter (d: d.isLuks && !d.luks.initrdUnlock) group.devices);
+        (lib.filter usesAutoUnlock group.devices);
 
       paths = builtins.attrNames group.points;
       backup = "${group.fallback}/${name}";

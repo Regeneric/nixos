@@ -1,7 +1,8 @@
 {
   imports = [
-    ./containers.nix
-    ./secrets.nix
     ./auto-unlock.nix
+    ./containers.nix
+    ./prompt.nix
+    ./secrets.nix
   ];
 }

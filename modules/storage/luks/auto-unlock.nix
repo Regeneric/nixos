@@ -12,6 +12,25 @@ let
   mapperNames  = map (device: device.luks.name) luksDevices;
   keyDirectory = "/nix/var/secrets/disks";
 
+  prompt        = config.hkk.storage.luks.prompt;
+  promptDevices = lib.optionals prompt.enable (lib.concatMap (g:
+    map (d: d // { inherit (g) unlessExists; }) (resolveDevices g.devices)
+  ) (lib.filter (g: g.enable) (lib.attrValues prompt.groups)));
+
+  promptsFor = d: lib.filter (p:
+    p.isLuks && p.luks.name == d.name
+  ) promptDevices;
+
+  promptChecks = d:
+    let
+      marker = if cfg.tpm then config.hkk.storage.luks.containers.disks.image else d.keyFile;
+    in
+    map (p: {
+      assertion = p.id == d.id && p.unlessExists == marker;
+      message = "LUKS: prompt for '${d.name}' must target '${d.id}' with unlessExists = '${marker}'.";
+    }) (promptsFor d);
+
+
   unlockDevices = map (device: device // {
     name          = device.luks.name;
     device        = device.luks.device;
@@ -140,12 +159,16 @@ in
         "${d.name} ${d.device} ${d.keyFile} ${lib.concatStringsSep "," opts}\n"
     ) unlockDevices;
 
-    systemd.services = lib.mkIf cfg.tpm (lib.listToAttrs (map (d:
+    systemd.services = lib.listToAttrs (map (d:
       lib.nameValuePair "systemd-cryptsetup@${utils.escapeSystemdPath d.name}" {
         overrideStrategy = "asDropin";
-        unitConfig.ConditionPathIsMountPoint = keyDirectory;
+        unitConfig = lib.optionalAttrs cfg.tpm {
+          ConditionPathIsMountPoint = keyDirectory;
+        } // lib.optionalAttrs (promptsFor d != []) {
+          ConditionPathExists = "!/dev/mapper/${d.name}";
+        };
       }
-    ) unlockDevices));
+    ) (lib.filter (d: cfg.tpm || promptsFor d != []) unlockDevices));
 
     assertions = [
       {
@@ -169,6 +192,7 @@ in
       }
     ]
       ++ lib.concatMap partitionAssertions (devices ++ manualOnly)
-      ++ lib.concatMap deviceAssertions devices;
+      ++ lib.concatMap deviceAssertions devices
+      ++ lib.concatMap promptChecks unlockDevices;
   };
 }

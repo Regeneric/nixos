@@ -11,11 +11,12 @@ case ${1:-} in
 esac
 [[ $# == 1 || ( $# == 2 && $2 == --dry-run ) ]] || die "$usage"
 [[ $EUID == 0 && -t 0 ]] || die 'Run from an interactive root terminal on the NixOS LiveISO.'
-[[ -d /sys/firmware/efi/efivars && -c /dev/tpmrm0 ]] || die 'Boot in UEFI mode with TPM 2.0 enabled.'
+[[ -d /sys/firmware/efi/efivars ]] || die 'Boot in UEFI mode.'
+[[ -c /dev/tpmrm0 ]] || echo 'TPM unavailable. Use LUKS passphrases and defer TPM migration.'
 [[ -e /etc/NIXOS && ! -L /mnt ]] || die 'Expected a NixOS live system and a safe /mnt.'
 exec 9>/run/hkk-install.lock
 flock -n 9 || die 'Installation already in progress.'
-unset IN_DISKO_TEST password
+unset IN_DISKO_TEST password GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
 export LC_ALL=C
 
 check_disks() {
@@ -64,6 +65,46 @@ for file in "${secrets[@]}"; do
     sops decrypt "$file" >/dev/null || die "Cannot decrypt $file."
 done
 echo 'Age identity and SOPS files verified.'
+
+# Use the exact flake files for both Disko and nixos-install.
+repo="$work/nixos"
+[[ -s $source/flake.nix && -s $source/flake.lock ]] || die 'Incomplete flake source.'
+[[ ! -e $source/.git && ! -L $source/.git ]] || die 'Unexpected Git metadata in flake source.'
+cp -R -- "$source" "$repo"
+chmod -R u+rwX,go-w "$repo"
+
+repo_git() {
+  git -C "$repo" "$@"
+}
+
+export GIT_TERMINAL_PROMPT=0
+repo_git init -q -b master
+repo_git remote add origin https://github.com/Regeneric/nixos-hkk.git
+
+if [[ -e $PWD/.git && -f $PWD/flake.nix && -f $PWD/packages/hkk-install/install.sh ]]; then
+  echo 'Reading Git history from the local repository.'
+  repo_git fetch --no-tags "$PWD" refs/heads/master 'refs/remotes/origin/*:refs/remotes/origin/*'
+  tip=$(repo_git rev-parse --verify FETCH_HEAD)
+  commit=${revision:-$tip}
+else
+  [[ -n $revision ]] || die 'Missing flake revision. Run from the local repository or use a GitHub flake.'
+  echo 'Fetching master history from GitHub.'
+  repo_git fetch --no-tags origin refs/heads/master:refs/remotes/origin/master
+  tip=$(repo_git rev-parse --verify refs/remotes/origin/master)
+  commit=$revision
+fi
+
+[[ $commit =~ ^[0-9a-f]{40}$ ]] || die 'Invalid flake revision.'
+repo_git merge-base --is-ancestor "$commit" "$tip" || die 'The flake revision is not in the selected master history.'
+repo_git update-ref refs/heads/master "$commit"
+repo_git read-tree "$commit"
+repo_git config branch.master.remote origin
+repo_git config branch.master.merge refs/heads/master
+
+changes=$(repo_git status --porcelain --untracked-files=all --ignored)
+[[ -z $changes ]] || die 'Flake files differ from the selected commit. Commit local changes before running the installer.'
+printf 'Verified master at %s. Upstream: origin/master.\n' "$commit"
+
 if [[ ${2:-} == --dry-run ]]; then
   echo 'Preflight complete. No disks changed.'
   exit 0
@@ -90,8 +131,18 @@ for name in PK KEK db; do
   chmod 0600 "$base.key"
 done
 
+target=/mnt/etc/nixos
+[[ ! -L /mnt/etc && ! -L $target ]] || die 'Unsafe configuration path.'
+mkdir -p /mnt/etc
+if [[ -d $target ]]; then
+  rmdir -- "$target" || die 'Refusing to overwrite an existing configuration.'
+fi
+cp -aT -- "$repo" "$target"
+installed_commit=$(git -C "$target" rev-parse --verify HEAD)
+[[ $installed_commit == "$commit" ]] || die 'Installed Git revision mismatch.'
+
 echo 'Building and installing NixOS on the target disk.'
-install_args=(--root /mnt --flake "$source#$host" --no-write-lock-file --no-root-password --no-channel-copy)
+install_args=(--root /mnt --flake "$target#$host" --no-write-lock-file --no-root-password --no-channel-copy)
 if ! nixos-install "${install_args[@]}"; then
   echo 'Disks are prepared. Do not format again. Retry from this live session with:' >&2
   printf 'sudo nixos-install' >&2
@@ -109,4 +160,7 @@ for image in /mnt/boot/EFI/systemd/systemd-bootx64.efi "${entries[@]}"; do
 done
 sync
 echo "$host installed. Keep the age key backup. Secure Boot keys have not been enrolled."
-echo 'After enrollment and a verified Secure Boot, run hkk-secrets-migrate --all, then hkk-disk-init --init.'
+echo 'Configuration: /etc/nixos (master tracking origin/master).'
+echo 'Boot with LUKS passphrases for root, work and both storage volumes. Rescue stays locked.'
+echo 'Optional: after verifying Secure Boot and TPM 2.0, run sudo hkk-secrets-migrate --all.'
+echo 'Only after successful migration and PCR policy creation, run sudo hkk-disk-init --init.'
