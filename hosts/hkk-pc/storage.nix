@@ -15,6 +15,17 @@
     };
   };
 
+  # hkk-rescue LUKS container will be opened only for the hkk-rescue update procedure 
+  hkk.storage.luks.containers.rescue = {
+    image      = "/nix/var/secrets/rescue.luks";
+    mountpoint = "/nix/var/secrets/rescue";
+    onDemand   = true;
+  };
+
+  hkk.storage.luks.onDemandKeys.rescue = {
+    intel = [ "rescue" ];
+  };
+
   hkk.storage.mounts.storage = {
     devices = {
       adata   = [ "storage1" ];

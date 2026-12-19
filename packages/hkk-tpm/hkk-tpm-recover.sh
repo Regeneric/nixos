@@ -23,14 +23,13 @@ unit=hkk-tpm-resume.service
 link=$base/multi-user.target.wants/$unit
 
 profile=/nix/var/nix/profiles/system
-image=/nix/var/secrets/age.luks
 vars=/sys/firmware/efi/efivars
 
 policy=@policy@
 keys=@keys@
 esp=@esp@
 components=@components@
-age=@age@
+plan=@plan@
 
 common=( @policyArgs@ )
 full=( "${common[@]}" @pcrArgs@ )
@@ -110,9 +109,58 @@ echo "Checking Secure Boot..."
 [[ $(byte "$vars"/SecureBoot-*) == 1 && $(byte "$vars"/SetupMode-*) == 0 ]] \
     || die "Secure Boot inactive."
 
+# Keep stdin available for interactive password checks. Only boot containers
+# participate in recovery. On-demand stores have their own verification path.
+containers=()
+required_ids=()
+warnings=0
+
+warn() {
+    echo "WARNING: $*" >&2
+    warnings=$((warnings + 1))
+}
+
+check_containers() {
+    local records spec name image mountpoint optional uuid
+    records=$(jq -c '.[]' "$plan")
+    while IFS= read -r spec; do
+        [[ -n $spec ]] || continue
+        name=$(jq -er .name <<< "$spec")
+        if jq -e .onDemand <<< "$spec" >/dev/null; then
+            echo "$name: on demand, skipped."
+            continue
+        fi
+
+        image=$(jq -er .image <<< "$spec")
+        mountpoint=$(jq -er .mountpoint <<< "$spec")
+        optional=$(jq -r .optional <<< "$spec")
+
+        if [[ ! -f $image || -L $image ]] || ! cryptsetup isLuks --type luks2 "$image"; then
+            [[ $optional == true ]] || die "$name: missing or invalid LUKS2 image: $image"
+            warn "$name: optional LUKS2 image unavailable: $image"
+            continue
+        fi
+
+        if [[ $mountpoint == "$keys" ]]; then
+            findmnt -rn --mountpoint "$keys" --source "/dev/mapper/$name" >/dev/null \
+                || die "$name: expected the Secure Boot key store mounted at $keys."
+        fi
+
+        if [[ $optional == false ]]; then
+            uuid=$(cryptsetup luksUUID "$image")
+            required_ids+=("$uuid")
+        fi
+        containers+=("$spec")
+        echo "$name: LUKS2 image available."
+    done <<< "$records"
+}
+
+check_containers
+
 echo "Checking enrolled certificates..."
 
 for k in PK KEK db; do
+    [[ -s $keys/$k/$k.pem ]] || die "Missing Secure Boot certificate: $keys/$k/$k.pem"
     der=$(openssl x509 -in "$keys/$k/$k.pem" -outform DER | hex)
     db=$(hex < "$vars"/"$k"-*)
 
@@ -158,9 +206,10 @@ echo "Transaction: $tx"
 
 fingerprint() {
     {
-        printf '%s\n' "$target" "$entry" "$tx" "$age"
+        printf '%s\n' "$target" "$entry" "$tx" "${required_ids[@]}"
 
         sha256sum \
+            "$plan" \
             "$efi" \
             "$policy" \
             /sys/class/tpm/tpm0/pcr-sha256/{0,1,7}
@@ -172,10 +221,18 @@ fingerprint() {
     } | sha256sum | cut -d' ' -f1
 }
 
-if [[ $mode == --check ]]; then
-    (( ! age )) || [[ -s $image ]] \
-        || die "Missing age.luks."
+# A switch can change the active system without changing the booted EFI entry.
+boot_matches() {
+    local selected
+    local -a entries=("$vars"/LoaderEntrySelected-*)
+    [[ $(readlink -e /run/booted-system) == "$target" &&
+       $(readlink -e /run/current-system) == "$target" &&
+       ${#entries[@]} == 1 ]] || return 1
+    selected=$(tail -c +5 "${entries[0]}" | tr -d '\000') || return 1
+    [[ ${selected,,} == "${entry,,}" ]]
+}
 
+if [[ $mode == --check ]]; then
     echo "Checking firmware measurements..."
 
     @pcrlock@ "${common[@]}" --pcr=0 --pcr=1 --pcr=7 predict
@@ -190,23 +247,25 @@ if [[ $mode == --check ]]; then
         echo "PCR 4 prediction failed. Recovery requires a fresh boot."
         exit 4
     fi
+    if ! boot_matches; then
+        echo "Recovery requires a fresh boot into $entry."
+        exit 4
+    fi
 
-    echo "All checks passed."
+    echo "Required checks passed. Warnings: $warnings."
 
     exit 0
 fi
 
-if (( age )); then
-    [[ -s $image ]] || die "Missing age.luks."
-
-    if [[ $mode != --resume ]]; then
-        echo "Verify the age.luks recovery password."
-
-        cryptsetup open \
-            --test-passphrase \
-            --key-slot 0 \
-            "$image"
-    fi
+if [[ $mode != --resume ]]; then
+    for spec in "${containers[@]}"; do
+        if jq -e .optional <<< "$spec" >/dev/null; then continue; fi
+        name=$(jq -er .name <<< "$spec")
+        image=$(jq -er .image <<< "$spec")
+        echo "Verify the recovery password for $name ($image)."
+        cryptsetup open --type luks2 --test-passphrase --disable-external-tokens \
+            --key-slot 0 "$image" || die "$name: recovery password verification failed."
+    done
 fi
 
 if [[ $mode == --resume ]]; then
@@ -221,24 +280,13 @@ if [[ $mode == --resume ]]; then
     [[ $old != "$boot" && $digest == "$(fingerprint)" ]] \
         || die "State mismatch."
 
-    [[ $(readlink -e /run/booted-system) == "$target" && $(readlink -e /run/current-system) == "$target" ]] \
-        || die "Wrong generation."
-
-    selected=$(tail -c +5 "$vars"/LoaderEntrySelected-* | tr -d '\000')
-
-    [[ ${selected,,} == "${entry,,}" ]] \
-        || die "Wrong EFI entry."
+    boot_matches || die "Wrong generation or EFI entry. Expected $entry."
 
 elif [[ $mode == --firmware ]]; then
     echo "Explicit firmware recovery requested."
 
-    selected=$(tail -c +5 "$vars"/LoaderEntrySelected-* | tr -d '\000')
-
-    [[ ${selected,,} == "${entry,,}" ]] \
-        || die "Wrong EFI entry."
-
-    [[ $components == /var/lib/pcrlock.d && $(readlink -e /run/booted-system) == "$target" && $(readlink -e /run/current-system) == "$target" ]] \
-        || die "Boot the active profile first."
+    boot_matches || die "Boot the active profile using $entry first."
+    [[ -d $components && ! -L $components ]] || die "Invalid PCRLock component directory."
 
     @pcrlock@ "${common[@]}" --pcr=4 predict
 
@@ -246,19 +294,16 @@ elif [[ $mode == --firmware ]]; then
 
     [[ $answer == TRUST ]] || exit 1
 
-    stage=$(mktemp -d /var/lib/hkk-firmware.XXXXXX)
+    stage=$(mktemp -d "${components%/*}/hkk-firmware.XXXXXX")
 
     cp -a "$components/." "$stage/"
+    unshare --mount --propagation private "$BASH" @measure@ "$stage" @pcrlock@ lock
 
     # shellcheck disable=SC2016
     unshare --mount --propagation private "$BASH" -eu -c '
         mount --bind "$1" "$2"
 
         shift 2
-
-        for part in firmware-code firmware-config secureboot-policy secureboot-authority; do
-            @pcrlock@ "lock-$part"
-        done
 
         @pcrlock@ "$@" predict
 
@@ -276,7 +321,7 @@ else
 
     echo "Checking bootloader measurements..."
 
-    if ! @pcrlock@ "${common[@]}" --pcr=4 predict || [[ $(readlink -e /run/current-system) != "$target" ]]; then
+    if ! @pcrlock@ "${common[@]}" --pcr=4 predict || ! boot_matches; then
         echo "A fresh boot is required."
 
         read -r -p "Reboot and recover? [y/N] " answer
@@ -340,6 +385,7 @@ else
     [[ $answer == [yY] ]] || exit 1
 fi
 
+boot_matches || die "Generation or EFI entry changed during recovery."
 echo "Validating complete PCR protection..."
 
 @pcrlock@ "${full[@]}" predict
@@ -354,19 +400,33 @@ if [[ $mode != --firmware ]]; then
     fi
 fi
 
-if (( age )); then
-    echo "Verifying automatic TPM unlock..."
+# Probe one image at a time without mounting it or reusing its boot mapping.
+close_probe() {
+    if [[ -e /dev/mapper/$mapper ]]; then
+        @crypt@ detach "$mapper" || die "Cannot close test mapping: $mapper"
+    fi
+}
 
-    mapper=hkk-test-$$
+for spec in "${containers[@]}"; do
+    name=$(jq -er .name <<< "$spec")
+    image=$(jq -er .image <<< "$spec")
+    echo "$name: verifying automatic TPM unlock..."
 
-    @crypt@ attach \
-        "$mapper" "$image" none \
-        "readonly,tpm2-device=auto,tpm2-pcrlock=$policy,headless=yes,password-cache=no"
-
-    @crypt@ detach "$mapper"
-
-    echo "TPM unlock verified."
-fi
+    mapper=hkk-test-$(cat /proc/sys/kernel/random/uuid)
+    [[ ! -e /dev/mapper/$mapper ]] || die "Test mapping already exists: $mapper"
+    trap close_probe EXIT
+    if @crypt@ attach "$mapper" "$image" none \
+        "readonly,tpm2-device=auto,tpm2-pcrlock=$policy,headless=yes,password-cache=no"; then
+        @crypt@ detach "$mapper" || die "Cannot close test mapping: $mapper"
+        echo "$name: TPM unlock verified."
+    elif jq -e .optional <<< "$spec" >/dev/null; then
+        close_probe
+        warn "$name: optional TPM unlock failed."
+    else
+        die "$name: TPM unlock failed."
+    fi
+    trap - EXIT
+done
 
 if [[ $tx != none ]]; then
     echo "Finishing transaction $tx..."
@@ -376,4 +436,4 @@ fi
 
 cleanup
 
-echo "TPM recovery complete."
+echo "TPM recovery complete. Warnings: $warnings."

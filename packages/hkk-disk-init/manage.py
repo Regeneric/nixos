@@ -2,12 +2,13 @@
 
 import json
 import os
+import re
 import signal
 import stat
 import subprocess
 import sys
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 
 
@@ -70,11 +71,12 @@ def mount_directory():
 
 
 @contextmanager
-def key_store(image, directory, policy, attach, writable):
+def key_store(image, directory, policy, attach, writable, store_name="disks"):
     """Reuse the live mapping only when its backing loop belongs to this image."""
     require(image.is_file() and not image.is_symlink() and image.stat().st_uid == 0,
             f"Missing or invalid {image}. Run --init first.")
     if os.path.ismount(directory):
+        require(store_name == "disks", f"Unexpected live mount of on-demand store: {store_name}")
         source = output("findmnt", "-nro", "SOURCE", "-M", directory)
         loops = output("losetup", "-lnO", "NAME", "-j", image).splitlines()
         require(len(loops) == 1, f"Unexpected loop devices for {image}")
@@ -92,7 +94,7 @@ def key_store(image, directory, policy, attach, writable):
 
     # Immediately after --init the initrd mapping need not be active yet.
     name = "hkk-disk-init"
-    require(not Path("/dev/mapper/disks").exists() and not Path("/dev/mapper", name).exists(),
+    require(not Path("/dev/mapper", store_name).exists() and not Path("/dev/mapper", name).exists(),
             "Key store mapping exists without the expected mount.")
     require(not output("losetup", "-lnO", "NAME", "-j", image), "Image already in use.")
     with mount_directory() as tmp:
@@ -387,7 +389,7 @@ def remove(store, volumes, d, owner_device, state, checkpoint):
     sync_dir(store)
 
 
-def verify(store, volumes, plan):
+def verify(store, volumes, plan, on_demand=False):
     require(not (store / "operation.json").exists(), "Unfinished operation. Resume it first.")
     require(set(volumes) == {d["name"] for d in plan}, "Configuration differs from enrolled volumes.")
     for d in plan:
@@ -395,6 +397,9 @@ def verify(store, volumes, plan):
         dev = mapper(d)
         if dev.exists():
             check_mapping(dev, d["device"])
+            if on_demand:
+                print(f"{d['name']}: key and mapping verified")
+                continue
             owner = pool(plan, d)
             if owner:
                 src = pool_device(store, volumes, owner)
@@ -491,17 +496,87 @@ def change(store, volumes, plan, action, disk):
         print(f"Added {disk}. All new keys verified.")
 
 
-def main(plan_path, image, keydir, policy, attach, action, disk=None):
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
-    plan = json.loads(Path(plan_path).read_text())
-    if action != "--verify":
-        select(plan, disk)
-    with key_store(Path(image), Path(keydir), policy, attach, action != "--verify") as store:
-        volumes = read_manifest(store)
-        if action == "--verify":
-            verify(store, volumes, plan)
+def validate_plan(stores):
+    require(stores and stores[0]["name"] == "disks", "Missing boot key store.")
+    names, devices, paths = set(), set(), set()
+    for spec in stores:
+        name = spec["name"]
+        require(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", name) and
+                name not in names and name != "hkk-disk-init", f"Invalid store name: {name}")
+        names.add(name)
+        image, directory = Path(spec["image"]), Path(spec["keyDirectory"])
+        for path in (image, Path(str(image) + ".pending"), directory):
+            require(path.is_absolute() and path.resolve() == path and path not in paths
+                    and not path.is_symlink() and path != Path("/"), f"Unsafe store path: {path}")
+            paths.add(path)
+        base = image.parent.stat()
+        require(stat.S_ISDIR(base.st_mode) and base.st_uid == 0 and not base.st_mode & 0o022,
+                f"Unsafe directory: {image.parent}")
+        require(spec["devices"], f"Empty key store: {name}")
+        for d in spec["devices"]:
+            key, device = d["name"], d["device"]
+            require(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", key) and key not in names
+                    and key != "hkk-disk-init" and d["keyFile"] == str(directory / (key + ".key")),
+                    f"Invalid or duplicate key: {key}")
+            require(re.fullmatch(r"/dev/[A-Za-z0-9_./:+-]+", device)
+                    and ".." not in Path(device).parts and device not in devices,
+                    f"Invalid or duplicate device: {device}")
+            names.add(key)
+            devices.add(device)
+
+
+def inspect_stores(stores, policy, attach, initialize):
+    """Preflight all volumes. Only missing stores may receive new keys."""
+    seen = set()
+    todo = []
+    for spec in stores:
+        name, plan = spec["name"], spec["devices"]
+        image, directory = Path(spec["image"]), Path(spec["keyDirectory"])
+        pending = Path(str(image) + ".pending")
+        if initialize and not image.exists():
+            require(not os.path.ismount(directory) and not Path("/dev/mapper", name).exists(),
+                    f"Key store already active: {name}")
+            volumes = {d["name"]: volume(d) for d in plan}
+            todo.append(dict(name=name, image=str(image), volumes=[
+                dict(name=key, device=device, uuid=uuid) for key, (device, uuid) in volumes.items()
+            ]))
         else:
-            change(store, volumes, plan, action, disk)
+            if pending.exists():
+                require(image.samefile(pending), f"Conflicting pending image: {pending}")
+            with key_store(image, directory, policy, attach, False, name) as store:
+                volumes = read_manifest(store)
+                verify(store, volumes, plan, on_demand=name != "disks")
+            # An interruption between linking the final name and unlinking .pending.
+            if initialize and pending.exists():
+                pending.unlink()
+                sync_dir(image.parent)
+        for device, uuid in volumes.values():
+            require(uuid and uuid not in seen, f"Missing or duplicate LUKS UUID for {device}.")
+            seen.add(uuid)
+    return todo
+
+
+def main(plan_path, policy, attach, action, disk=None):
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    stores = json.loads(Path(plan_path).read_text())
+    validate_plan(stores)
+    if action == "--init":
+        # stdout is a machine-readable work list for init.sh.
+        with redirect_stdout(sys.stderr):
+            todo = inspect_stores(stores, policy, attach, True)
+        for spec in todo:
+            print(json.dumps(spec))
+    elif action == "--verify":
+        inspect_stores(stores, policy, attach, False)
+    else:
+        require(action in ("--add", "--remove") and disk, "Invalid disk operation.")
+        require(not any(d["disk"] == disk for spec in stores[1:] for d in spec["devices"]),
+                "Refusing whole-disk maintenance on a disk with on-demand keys.")
+        boot = stores[0]
+        plan = boot["devices"]
+        select(plan, disk)
+        with key_store(Path(boot["image"]), Path(boot["keyDirectory"]), policy, attach, True) as store:
+            change(store, read_manifest(store), plan, action, disk)
 
 
 if __name__ == "__main__":

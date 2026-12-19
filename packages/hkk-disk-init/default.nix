@@ -16,10 +16,32 @@
   keyDirectory,
   image,
   pcrlockPolicy,
+  onDemandStores ? {},
 }:
 
 let
-  devicesFile = writeText "hkk-disk-plan.json" (builtins.toJSON devices);
+  # Only the boot store participates in whole-disk maintenance.
+  stores = [
+    { name = "disks"; inherit image keyDirectory devices; }
+  ] ++ lib.mapAttrsToList (name: store:
+    assert lib.assertMsg (store.onDemand && name != "disks")
+      "hkk-disk-init: '${name}' must be a separate on-demand container.";
+    {
+      inherit name;
+      inherit (store) image devices;
+      keyDirectory = store.mountpoint;
+    }
+  ) onDemandStores;
+
+  volumes = lib.concatMap (store: store.devices) stores;
+  paths = lib.concatMap (store: [ store.image "${store.image}.pending" store.keyDirectory ]) stores;
+  plan =
+    assert lib.assertMsg (lib.allUnique paths)
+      "hkk-disk-init: conflicting key store paths.";
+    assert lib.assertMsg (lib.allUnique (map (d: d.name) volumes) &&
+      lib.allUnique (map (d: d.device) volumes))
+      "hkk-disk-init: duplicate LUKS mapping or device across key stores.";
+    writeText "hkk-disk-plan.json" (builtins.toJSON stores);
 in
 writeShellApplication {
   name = "hkk-disk-init";
@@ -37,7 +59,7 @@ writeShellApplication {
   ];
 
   text = lib.replaceStrings
-    [ "@systemd@" "@pcrlockPolicy@" "@devices@" "@image@" "@keyDirectory@" "@python@" "@manager@" ]
-    [ "${systemd}" pcrlockPolicy "${devicesFile}" image keyDirectory "${python3}/bin/python3" "${./manage.py}" ]
+    [ "@systemd@" "@pcrlockPolicy@" "@plan@" "@python@" "@manager@" ]
+    [ "${systemd}" pcrlockPolicy "${plan}" "${python3}/bin/python3" "${./manage.py}" ]
     (builtins.readFile ./init.sh);
 }

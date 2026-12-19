@@ -1,5 +1,6 @@
 { lib
 , writeShellApplication
+, writeText
 , symlinkJoin
 , systemd
 , coreutils
@@ -13,11 +14,19 @@
 , pcrlockDirectory
 , pcrlockPolicy
 , pkiBundle ? "/nix/var/secrets/secureboot"
-, requireAge
+, containers
 , esp ? "/boot"
 }:
 
 let
+  # Include only public configuration, never the contents of the images.
+  plan = writeText "hkk-tpm-containers.json" (builtins.toJSON (
+    lib.mapAttrsToList (name: container: {
+      inherit name;
+      inherit (container) image mountpoint optional onDemand;
+    }) containers
+  ));
+
   pcrArgs = values:
     lib.escapeShellArgs (
       map (pcr: "--pcr=${toString pcr}") values
@@ -48,7 +57,8 @@ let
         "@keys@"
         "@esp@"
         "@components@"
-        "@age@"
+        "@plan@"
+        "@measure@"
       ]
       [
         "${systemd}/lib/systemd/systemd-pcrlock"
@@ -75,7 +85,8 @@ let
 
         (lib.escapeShellArg (toString pcrlockDirectory))
 
-        (if requireAge then "1" else "0")
+        (lib.escapeShellArg (toString plan))
+        "${./measure.sh}"
       ]
       (builtins.readFile (./. + "/${name}.sh"));
   };

@@ -40,10 +40,7 @@ in
       message = "hkk.snapshotGenerations.minimum must not exceed keep";
     }];
 
-    environment.systemPackages = [
-      tool
-      (import ../packages/hkk-restore { inherit pkgs; })
-    ];
+    environment.systemPackages = [ tool ];
 
     system.preSwitchChecks.hkk = lib.mkIf cfg.guard ''
       ${lib.getExe tool} guard "$1" "$2"

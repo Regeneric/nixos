@@ -1,0 +1,112 @@
+die() {
+  printf 'ERROR: %s\n' "$*" >&2
+  exit 1
+}
+
+usage="Usage: hkk-install $host [--dry-run]"
+case ${1:-} in
+  -h|--help) echo "$usage"; exit 0 ;;
+  "$host") ;;
+  *) die "$usage" ;;
+esac
+[[ $# == 1 || ( $# == 2 && $2 == --dry-run ) ]] || die "$usage"
+[[ $EUID == 0 && -t 0 ]] || die 'Run from an interactive root terminal on the NixOS LiveISO.'
+[[ -d /sys/firmware/efi/efivars && -c /dev/tpmrm0 ]] || die 'Boot in UEFI mode with TPM 2.0 enabled.'
+[[ -e /etc/NIXOS && ! -L /mnt ]] || die 'Expected a NixOS live system and a safe /mnt.'
+exec 9>/run/hkk-install.lock
+flock -n 9 || die 'Installation already in progress.'
+unset IN_DISKO_TEST password
+export LC_ALL=C
+
+check_disks() {
+  local disk info id name mounts
+  local -A seen=()
+  mounts=$(findmnt -rn -o TARGET)
+  if grep -Eq '^/mnt(/|$)' <<< "$mounts"; then
+    die 'Unmount /mnt and its children first. Mount the key medium elsewhere.'
+  fi
+  for name in "${mappers[@]}"; do
+    [[ ! -e /dev/mapper/$name ]] || die "Mapping already open: $name"
+  done
+  for disk in "${disks[@]}"; do
+    [[ -b $disk ]] || die "Missing disk: $disk"
+    id=$(stat -Lc '%t:%T' "$disk")
+    [[ ! ${seen[$id]+x} ]] || die "Duplicate disk: $disk"
+    seen[$id]=1
+    info=$(lsblk --json --tree -o NAME,TYPE,RO,MOUNTPOINTS "$disk")
+    jq -e '
+      .blockdevices | length == 1 and .[0].type == "disk" and
+      all(.[0] | recurse(.children[]?);
+        (.type == "disk" or .type == "part") and .ro == false and
+        all(.mountpoints[]; . == null))
+    ' <<< "$info" >/dev/null || die "Disk is in use, read-only or not a whole disk: $disk"
+    printf '%s -> ' "$disk"
+    lsblk -dn -o PATH,SIZE,MODEL,SERIAL "$disk"
+  done
+}
+
+printf 'Fresh installation of %s. Disks selected for erasure:\n' "$host"
+check_disks
+echo 'Disko password prompts (PARTUUID and LUKS name):'
+for i in "${!mappers[@]}"; do
+  printf '  %s  %s\n' "${part_ids[$i]}" "${mappers[$i]}"
+done
+read -r -p "Path to the $host age key on removable media: " key
+[[ -f $key && -s $key ]] || die 'Missing age identity.'
+work=$(mktemp -d /run/hkk-install.XXXXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+install -m 0400 -- "$key" "$work/age.key"
+recipient=$(age-keygen -y "$work/age.key")
+grep -Eq "^[[:space:]]*-[[:space:]]+&${host}[[:space:]]+${recipient}[[:space:]]*$" "$source/.sops.yaml" ||
+  die "This is not the age identity of $host."
+for file in "${secrets[@]}"; do
+  env -i HOME="$work" PATH="$PATH" SOPS_AGE_KEY_FILE="$work/age.key" \
+    sops decrypt "$file" >/dev/null || die "Cannot decrypt $file."
+done
+echo 'Age identity and SOPS files verified.'
+if [[ ${2:-} == --dry-run ]]; then
+  echo 'Preflight complete. No disks changed.'
+  exit 0
+fi
+
+echo 'New Secure Boot keys will be generated. UEFI enrollment is manual.'
+read -r -p "Type ERASE $host to permanently erase all four disks: " answer
+[[ $answer == "ERASE $host" ]] || die 'Cancelled.'
+check_disks >/dev/null
+bash -e "$disko" --yes-wipe-all-disks
+
+for mount in /mnt /mnt/nix; do
+  findmnt -rn -M "$mount" -S "$root" -t btrfs >/dev/null || die "Unexpected filesystem at $mount."
+done
+findmnt -rn -M /mnt/boot -S "$esp" -t vfat >/dev/null || die 'Wrong system ESP.'
+install -d -m 0700 "/mnt${age_path%/*}" "/mnt$pki"
+install -m 0400 "$work/age.key" "/mnt$age_path"
+rm -- "$work/age.key"
+sed "s|$pki/|/mnt$pki/|g" "$sbctl_config" > "$work/sbctl.conf"
+sbctl --config "$work/sbctl.conf" create-keys
+for name in PK KEK db; do
+  base="/mnt$pki/keys/$name/$name"
+  [[ -s $base.key && -s $base.pem ]] || die "Missing Secure Boot key pair: $name"
+  chmod 0600 "$base.key"
+done
+
+echo 'Building and installing NixOS on the target disk.'
+install_args=(--root /mnt --flake "$source#$host" --no-write-lock-file --no-root-password --no-channel-copy)
+if ! nixos-install "${install_args[@]}"; then
+  echo 'Disks are prepared. Do not format again. Retry from this live session with:' >&2
+  printf 'sudo nixos-install' >&2
+  printf ' %q' "${install_args[@]}" >&2
+  printf '\n' >&2
+  exit 1
+fi
+
+cert="/mnt$pki/keys/db/db.pem"
+shopt -s nullglob
+entries=(/mnt/boot/EFI/Linux/nixos-generation-*.efi)
+(( ${#entries[@]} )) || die 'Missing signed NixOS generation.'
+for image in /mnt/boot/EFI/systemd/systemd-bootx64.efi "${entries[@]}"; do
+  sbverify --cert "$cert" "$image"
+done
+sync
+echo "$host installed. Keep the age key backup. Secure Boot keys have not been enrolled."
+echo 'After enrollment and a verified Secure Boot, run hkk-secrets-migrate --all, then hkk-disk-init --init.'

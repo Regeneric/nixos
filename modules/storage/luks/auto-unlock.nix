@@ -56,6 +56,12 @@ let
   ];
 in
 {
+  options.hkk.storage.luks.onDemandKeys = lib.mkOption {
+    type        = types.attrsOf (types.attrsOf (types.nonEmptyListOf types.str));
+    default     = {};
+    description = "Manual-only partitions grouped by on-demand key store.";
+  };
+
   options.hkk.storage.luks.autoUnlock = {
     enable = lib.mkEnableOption "Auto unlocking of additional LUKS devices";
     tpm    = lib.mkEnableOption "TPM protection for the LUKS key store";
@@ -94,6 +100,25 @@ in
           devices = unlockDevices;
           groups  = config.hkk.storage.mounts or {};
         };
+
+        onDemandStores = lib.mapAttrs (name: entries:
+          let
+            store   = config.hkk.storage.luks.containers.${name};
+            targets = resolveDevices entries;
+          in
+          assert lib.assertMsg (targets != [] && lib.all (d:
+            lib.elem d.partition (cfg.manualOnly.${d.disk} or [])
+          ) targets) "Key store '${name}' requires manualOnly partitions.";
+          {
+            inherit (store) image mountpoint onDemand;
+            devices = import ../../../packages/hkk-disk-init/plan.nix {
+              inherit lib;
+              disks        = config.disko.devices.disk;
+              devices      = targets;
+              keyDirectory = store.mountpoint;
+            };
+          }
+        ) config.hkk.storage.luks.onDemandKeys;
 
         inherit keyDirectory;
         image         = config.hkk.storage.luks.containers.disks.image;

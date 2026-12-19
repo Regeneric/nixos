@@ -3,7 +3,7 @@ set -euo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "Run as root."; exit 1; }
 
-@pcrlock@ unlock-firmware-config
+unshare --mount --propagation private "$BASH" @measure@ @components@ @pcrlock@ unlock-firmware-config
 
 @pcrlock@ @policyArgs@ @preparePcrArgs@ make-policy
 

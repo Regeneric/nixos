@@ -4,11 +4,6 @@ let
   cfg        = config.hkk.sops.tpm;
   base       = "/nix/var/secrets";
   mountPoint = "${base}/age";
-
-  migrate = pkgs.callPackage ../packages/hkk-sops-migrate {
-    systemd       = config.systemd.package;
-    pcrlockPolicy = config.boot.lanzaboote.measuredBoot.pcrlockPolicy;
-  };
 in
 {
   options.hkk.sops.tpm.enable =
@@ -19,7 +14,6 @@ in
       environment.systemPackages = with pkgs; [
         sops
         age
-        migrate
       ];
 
       sops = {

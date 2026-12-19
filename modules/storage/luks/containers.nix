@@ -23,12 +23,19 @@ let
         default     = false;
         description = "Allow boot to continue if the container is unavailable.";
       };
+
+      onDemand = lib.mkOption {
+        type        = types.bool;
+        default     = false;
+        description = "Open the container on demand instead of during boot.";
+      };
     };
   };
 
-  containers  = lib.attrValues cfg;
-  images      = map (container: container.image) containers;
-  mountpoints = map (container: container.mountpoint) containers;
+  bootContainers = lib.filterAttrs (_: container: !container.onDemand) cfg;
+  containers     = lib.attrValues cfg;
+  images         = map (container: container.image) containers;
+  mountpoints    = map (container: container.mountpoint) containers;
 in
 {
   options.hkk.storage.luks.containers = lib.mkOption {
@@ -60,7 +67,7 @@ in
       }
     ];
 
-    boot.initrd = {
+    boot.initrd = lib.mkIf (bootContainers != {}) {
       systemd.tpm2.enable    = true;
       availableKernelModules = [ "loop" ];
 
@@ -77,7 +84,7 @@ in
         ] ++ lib.optionals container.optional [
           "headless=yes"
         ];
-      }) cfg;
+      }) bootContainers;
     };
 
     fileSystems = lib.mapAttrs' (name: container:
@@ -95,6 +102,6 @@ in
           "nofail"
         ];
       }
-    ) cfg;
+    ) bootContainers;
   };
 }

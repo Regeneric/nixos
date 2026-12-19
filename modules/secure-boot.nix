@@ -25,10 +25,12 @@ let
 
     pkiBundle  = pki;
     esp        = config.boot.loader.efi.efiSysMountPoint;
-    requireAge = config.hkk.sops.tpm.enable;
+    containers = config.hkk.storage.luks.containers;
   };
 in
 {
+  imports = [ ../packages/hkk-tpm/pcrlock.nix ];
+
   boot.lanzaboote = {
     enable             = lib.mkDefault true;
     pkiBundle          = lib.mkDefault "/nix/var/secrets/secureboot";

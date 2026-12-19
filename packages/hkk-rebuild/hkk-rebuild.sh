@@ -6,6 +6,7 @@ export LC_ALL=C
 STATE=/nix/var/hkk-snapshots
 GCROOTS=/nix/var/nix/gcroots/hkk-snapshots
 PROFILE=/nix/var/nix/profiles/system
+PLANS=/nix/var/hkk-restore
 CONFIGS=(root home)
 KEEP=${HKK_KEEP:-10}
 MIN_KEEP=${HKK_MIN_KEEP:-3}
@@ -13,7 +14,7 @@ FREE=${HKK_FREE:-20}
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 valid_id() { [[ $1 =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; }
-terminal() { case $1 in complete|recovered|abandoned|no-change|build-failed|pruned) return 0;; *) return 1;; esac; }
+terminal() { case $1 in complete|recovered|restored|abandoned|no-change|build-failed|pruned) return 0;; *) return 1;; esac; }
 
 state() {
   local link gen profile active booted boot_id
@@ -61,12 +62,28 @@ records() {
   done
 }
 
+transactions_resolved() {
+  jq -e --arg except "${1:-}" --arg allow "${2:-}" '
+    all(.[]; .transaction_id == $except or ($allow == "pruning" and .status == "pruning") or
+      (.status as $s | ["complete","recovered","restored","abandoned","no-change","build-failed","pruned"] | index($s) != null))
+  ' >/dev/null
+}
+
+check_restore() {
+  [[ ! -e $STATE/.restore.json && ! -L $STATE/.restore.json ]] && return 0
+  if [[ -f $STATE/.restore.json && ! -L $STATE/.restore.json ]] &&
+     jq -e '.status == "awaiting-boot"' "$STATE/.restore.json" >/dev/null; then
+    fail 'Restore awaiting boot verification. Reboot or inspect hkk-restore-verify.service.'
+  fi
+  fail 'Restore unfinished. Check hkk-restore history --online'
+}
+
 check_pending() {
   local all
-  [[ ! -e $STATE/.restore.json ]] || fail 'Offline restore is unfinished'
+  check_restore
   [[ ! -e $STATE/.gc.json ]] || fail 'GC maintenance unfinished: run hkk-rebuild gc'
   all=$(records | jq -s '.')
-  jq -e --arg except "${1:-}" 'all(.[]; .transaction_id==$except or (.status as $s|["complete","recovered","abandoned","no-change","build-failed","pruned"]|index($s)!=null))' <<< "$all" >/dev/null || fail 'Unresolved transactions: run hkk-rebuild status'
+  transactions_resolved "${1:-}" <<< "$all" || fail 'Unresolved transactions: run hkk-rebuild status'
 }
 
 remove_roots() {
@@ -202,6 +219,94 @@ new_tx() {
   root_closure booted "$(jq -er '.booted_system' <<< "$before")"
 }
 
+valid_plan() {
+  [[ -f $1 && ! -L $1 ]] || return 1
+  jq -es --arg host "$2" '
+    def uuid: type == "string" and test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$");
+    length == 1 and (.[0] |
+      .schemaVersion == 1 and (.host | type == "string" and length > 0) and
+      ($host == "" or .host == $host) and
+      .root.filesystem == "btrfs" and .efi.filesystem == "vfat" and
+      (.root.partuuid | uuid) and (.efi.partuuid | uuid) and
+      .root.partuuid != .efi.partuuid and
+      (if .root.encrypted == true then (.root.mapper | type == "string" and length > 0)
+       else .root.encrypted == false and .root.mapper == null end) and
+      ([.efi.mountpoint, (.subvolumes | .root, .home, .nix, .snapshots, .homeSnapshots)]
+       | all(type == "string" and length > 0)))
+  ' "$1" >/dev/null
+}
+
+# Publish a pair of regular files on @nix under the transaction lock. Rescue
+# must be able to read them without following links into its own Nix store.
+publish_plan() (
+  local system=$1 host=$2 source current stage entry
+  source=$system/hkk-restore/host.json
+  current=$PLANS/host.json
+
+  # Older generations have no plan. Retain the last known layout.
+  if [[ ! -e $source && ! -L $source ]]; then
+    printf 'WARNING: No recovery plan in %s, keeping existing plans.\n' "$system" >&2
+    return 0
+  fi
+
+  valid_plan "$source" "$host" || fail "Invalid recovery plan for $system"
+
+  [[ ! -L $PLANS ]] || fail 'Recovery plan directory is a symlink'
+  if [[ -d $PLANS ]]; then
+    shopt -s dotglob
+    for entry in "$PLANS"/*; do
+      [[ ( $entry == "$current" || $entry == "$PLANS/host.previous.json" ) &&
+         -f $entry && ! -L $entry ]] || fail "Unexpected recovery plan entry: $entry"
+    done
+    if [[ -f $current && $(<"$source") == "$(<"$current")" ]]; then
+      return 0
+    fi
+  fi
+
+  stage=$(mktemp -d "$PLANS.XXXXXX")
+  trap 'if [[ -d $stage ]]; then
+    rm -f -- "$stage/host.json" "$stage/host.previous.json"
+    rmdir -- "$stage"
+  fi' EXIT
+  install -m 0600 -- "$source" "$stage/host.json"
+  if valid_plan "$current" "$host"; then
+    install -m 0600 -- "$current" "$stage/host.previous.json"
+  elif valid_plan "$PLANS/host.previous.json" "$host"; then
+    install -m 0600 -- "$PLANS/host.previous.json" "$stage/host.previous.json"
+  fi
+  sync -f "$stage"
+  if [[ -d $PLANS ]]; then
+    mv -T --exchange --no-copy -- "$stage" "$PLANS"
+  else
+    mv -T --no-copy -- "$stage" "$PLANS"
+  fi
+  sync -f "$PLANS"
+)
+
+# Bootstrap a fresh installation or retry publication after a committed
+# switch/boot. Never infer success just from the system profile symlink.
+reconcile_plan() {
+  local all=$1 now system source host
+  system=$(readlink -e /run/current-system) || return 0
+  source=$system/hkk-restore/host.json
+  [[ -f $source ]] || return 0
+  [[ ! -f $PLANS/host.json || $(<"$source") != "$(<"$PLANS/host.json")" ]] || return 0
+  transactions_resolved <<< "$all" || return 0
+  [[ $(systemctl is-system-running 2>/dev/null || true) == running ]] || return 0
+  now=$(state)
+  host=$(jq -er --argjson now "$now" '
+    select($now.active_system == $now.system) |
+    if length == 0 and $now.booted_system == $now.system then ""
+    else
+      map(select((.status=="complete" or .status=="recovered") and
+                 (.action=="switch" or .action=="boot") and
+                 .target_system==$now.system and .after.generation==$now.generation)) |
+      last.host // empty
+    end
+  ' <<< "$all") || return 0
+  publish_plan "$system" "$host"
+}
+
 # Verify target activation without confusing a temporary test with the profile.
 verify_after() {
   local current=$1 action target
@@ -247,6 +352,12 @@ finish() {
   disarm
 
   printf 'Transaction %s: %s\n' "$tx" "$outcome"
+
+  # Commit first: a failed POST or journal write must leave both plans intact.
+  # The boot-complete timer retries a missed publication.
+  if jq -e '.action=="switch" or .action=="boot"' "$record" >/dev/null; then
+    publish_plan "$(jq -er '.target_system' "$record")" "$(jq -er '.host' "$record")"
+  fi
 }
 
 activate() {
@@ -334,7 +445,11 @@ inspect_tx() {
       s=$(jq -c '.after' "$record")
     fi
 
-    [[ $s != null ]] || { rc=1; continue; }
+    if [[ $s == null ]]; then
+      [[ $status == restored && $p == post ]] || { rc=1; continue; }
+      # No activation was recorded. Still check for orphaned snapshots.
+      s='{}'
+    fi
 
     s=$(snap_state "$s")
 
@@ -342,6 +457,10 @@ inspect_tx() {
       n=$(lookup "$c" "$p" "$s")
       expect=$(jq -r --arg p "$p" --arg c "$c" '.[$p][$c]//0' "$record")
 
+      if [[ $status == restored && $p == post && $n == 0 && $expect == 0 ]]; then
+        printf '%s post: not recorded before restore\n' "$c"
+        continue
+      fi
       printf '%s %s: %s (recorded %s)\n' "$c" "$p" "$n" "$expect"
 
       if [[ $n == 0 || $n != "$expect" ]]; then
@@ -389,7 +508,7 @@ prune() {
   [[ $(jq -r '.protected//false' "$record") == false ]] || fail 'Transaction is protected'
 
   case $status in
-    complete|recovered|abandoned|pruning) ;;
+    complete|recovered|restored|abandoned|pruning) ;;
     *) fail "Cannot prune $status";;
   esac
 
@@ -416,7 +535,7 @@ prune() {
     for c in "${CONFIGS[@]}"; do
       expected=$(jq -r --arg p "$p" --arg c "$c" '.[$p][$c]//0' "$record")
 
-      if [[ $expected == 0 && $original == abandoned ]]; then
+      if [[ $expected == 0 && ( $original == abandoned || ( $original == restored && $p == post ) ) ]]; then
         continue
       fi
 
@@ -467,11 +586,12 @@ cleanup() {
   [[ $KEEP =~ ^[0-9]+$ && $MIN_KEEP =~ ^[0-9]+$ && $FREE =~ ^[0-9]+$ ]] || fail 'Invalid retention settings'
   (( KEEP>=MIN_KEEP && MIN_KEEP>=1 && FREE<100 )) || fail 'Invalid retention bounds'
 
-  [[ ! -e $STATE/.restore.json && ! -e $STATE/.gc.json ]] || fail 'Offline restore or GC maintenance unfinished'
+  check_restore
+  [[ ! -e $STATE/.gc.json ]] || fail 'GC maintenance unfinished: run hkk-rebuild gc'
 
   all=$(records | jq -s '.')
 
-  jq -e 'all(.[]; (.status as $s|["complete","recovered","abandoned","no-change","build-failed","pruned","pruning"]|index($s)!=null))' <<< "$all" >/dev/null || fail 'Unresolved transaction; cleanup refused'
+  transactions_resolved '' pruning <<< "$all" || fail 'Unresolved transaction; cleanup refused'
 
   mapfile -t pending_ids < <(jq -r '.[]|select(.status=="pruning")|.transaction_id' <<< "$all")
 
@@ -488,7 +608,7 @@ cleanup() {
 
   all=$(records | jq -s '.')
 
-  mapfile -t ids < <(jq -r '[.[]|select((.status=="complete" or .status=="recovered") and (.protected//false)==false)]|sort_by(.created_at)|.[].transaction_id' <<< "$all")
+  mapfile -t ids < <(jq -r '[.[]|select((.status=="complete" or .status=="recovered" or .status=="restored") and (.protected//false)==false)]|sort_by(.created_at)|.[].transaction_id' <<< "$all")
 
   count=${#ids[@]}
 
@@ -519,7 +639,7 @@ native_gc() {
   local -a entries delete_ids=()
   local -A pinned=()
 
-  [[ ! -e $STATE/.restore.json ]] || fail 'Offline restore unfinished'
+  check_restore
 
   current=$(state)
   profile=$(jq -er '.system' <<< "$current")
@@ -540,7 +660,7 @@ native_gc() {
 
     all=$(records | jq -s '.')
 
-    mapfile -t entries < <(jq -r '.[]|select(.status=="complete" or .status=="recovered" or .status=="abandoned")|.transaction_id' <<< "$all")
+    mapfile -t entries < <(jq -r '.[]|select(.status=="complete" or .status=="recovered" or .status=="restored" or .status=="abandoned")|.transaction_id' <<< "$all")
 
     for id in "${entries[@]}"; do
       select_tx "$id"
@@ -777,7 +897,10 @@ case $cmd in
     all=$(records | jq -s '.')
     id=$(jq -r '[.[]|select(.status=="awaiting-boot")]|if length==1 then .[0].transaction_id else empty end' <<< "$all")
 
-    [[ -n $id ]] || exit 0
+    if [[ -z $id ]]; then
+      reconcile_plan "$all"
+      exit 0
+    fi
 
     select_tx "$id"
     check_pending "$tx"
@@ -841,6 +964,9 @@ case $cmd in
     status=$(jq -r '.status' "$record")
 
     case $status in
+      restored)
+        jq -e --arg p "$2" '.[$p] | .root != null and .home != null' "$record" >/dev/null ||
+          fail "Incomplete $2 snapshot pair";;
       complete|recovered|abandoned) ;;
       *) fail 'Point not available';;
     esac
@@ -858,14 +984,15 @@ case $cmd in
     activate "$action" "$target" "$before";;
 
   protect|unprotect)
-    [[ ! -e $STATE/.restore.json && ! -e $STATE/.gc.json ]] || fail 'Maintenance pending'
+    check_restore
+    [[ ! -e $STATE/.gc.json ]] || fail 'Maintenance pending'
     [[ $# == 1 ]] || fail 'Expected UUID'
 
     select_tx "$1"
     status=$(jq -r '.status' "$record")
 
     case $status in
-      complete|recovered|abandoned) ;;
+      complete|recovered|restored|abandoned) ;;
       *) fail "Cannot change protection: $status";;
     esac
 
@@ -888,7 +1015,7 @@ case $cmd in
 
     all=$(records | jq -s '.')
 
-    if jq -e 'all(.[]; (.status as $s|["complete","recovered","abandoned","no-change","build-failed","pruned","pruning"]|index($s)!=null))' <<< "$all" >/dev/null; then
+    if transactions_resolved '' pruning <<< "$all"; then
       cleanup
     fi;;
 

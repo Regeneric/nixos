@@ -1,19 +1,48 @@
 { pkgs }:
 
+let
+  # Inline the local Bash sources so the installed command is self-contained.
+  modules = [
+    ./output.sh
+    ./devices.sh
+    ./session.sh
+    ./journal.sh
+    ./reconcile.sh
+    ./snapshots.sh
+    ./validation.sh
+    ./store.sh
+    ./bootloader.sh
+    ./archive.sh
+    ./undo.sh
+    ./transaction.sh
+  ];
+  script = builtins.readFile ./hkk-restore.sh;
+  includes = map (file: ''source "$scriptDir/${baseNameOf file}"'' + "\n") modules;
+in
 pkgs.writeShellApplication {
   name = "hkk-restore";
 
   runtimeInputs = with pkgs; [
     coreutils
+    diffutils
     util-linux
     gnugrep
     jq
     xmlstarlet
     btrfs-progs
-    nixos-install
+    cryptsetup
+    nix
+    openssl
+    bubblewrap
+    sbsigntool
   ];
 
   excludeShellChecks = [ "SC2016" ];
 
-  text = builtins.readFile ./hkk-restore.sh;
+  text =
+    assert builtins.all (line: pkgs.lib.hasInfix line script) includes;
+    builtins.replaceStrings
+      ([ (''scriptDir=$(dirname -- "$(realpath -- "$0")")'' + "\n") ] ++ includes)
+      ([ "" ] ++ map builtins.readFile modules)
+      script;
 }

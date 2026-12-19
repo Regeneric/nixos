@@ -47,6 +47,10 @@
     };
 
     mkHost = name: nixpkgs.lib.nixosSystem {
+      specialArgs = nixpkgs.lib.optionalAttrs (name == "hkk-pc") {
+        hkkRescueConfig = self.nixosConfigurations.hkk-rescue.config;
+      };
+
       modules = [
         ./hosts/${name}
         home-manager.nixosModules.home-manager
@@ -71,9 +75,19 @@
       "hkk-vm"
       "hkk-tp"
       "hkk-pc"
-    ] mkHost;
+    ] mkHost // {
+      hkk-rescue = nixpkgs.lib.nixosSystem {
+        specialArgs.hkkPcRestorePlan = self.nixosConfigurations.hkk-pc.config.system.build.hkkRestorePlan;
+
+        modules = [
+          ./hosts/hkk-rescue
+          lanzabooteModule
+        ];
+      };
+    };
 
     packages.x86_64-linux = {
+      hkk-install = import ./packages/hkk-install { inherit self; };
       hkk-restore = import ./packages/hkk-restore {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
       };

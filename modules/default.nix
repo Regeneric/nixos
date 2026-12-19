@@ -7,6 +7,8 @@
     ./firmware.nix
     ./fonts.nix
     ./hkk-rebuild.nix
+    ./hkk-rescue.nix
+    ./hkk-restore.nix
     ./journald.nix
     ./locale.nix
     ./nix.nix

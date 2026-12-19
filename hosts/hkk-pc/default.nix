@@ -9,6 +9,7 @@
     ./admin-password.nix
     ./disko.nix
     ./pihole.nix
+    ./rescue.nix
     ./sops.nix
     ./storage.nix
     ./ssh.nix
