@@ -6,7 +6,7 @@ let
   tool = import ../packages/hkk-rebuild {
     inherit pkgs;
 
-    nixPackage = config.nix.package;
+    nixPackage     = config.nix.package;
     systemdPackage = config.systemd.package;
 
     inherit (cfg) keep minimum freePercent;
@@ -15,17 +15,17 @@ in
 {
   options.hkk.snapshotGenerations = {
     keep = lib.mkOption {
-      type = lib.types.ints.positive;
+      type    = lib.types.ints.positive;
       default = 10;
     };
 
     minimum = lib.mkOption {
-      type = lib.types.ints.positive;
+      type    = lib.types.ints.positive;
       default = 3;
     };
 
     freePercent = lib.mkOption {
-      type = lib.types.ints.between 0 99;
+      type    = lib.types.ints.between 0 99;
       default = 20;
     };
 
@@ -37,7 +37,7 @@ in
   config = {
     assertions = [{
       assertion = cfg.minimum <= cfg.keep;
-      message = "hkk.snapshotGenerations.minimum must not exceed keep";
+      message   = "hkk.snapshotGenerations.minimum must not exceed keep";
     }];
 
     environment.systemPackages = [ tool ];

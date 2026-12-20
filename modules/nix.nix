@@ -12,8 +12,8 @@
     };
 
     optimise = {
-      automatic = lib.mkDefault true;
-      dates = lib.mkDefault [ "weekly" ];
+      automatic  = lib.mkDefault true;
+      dates      = lib.mkDefault [ "weekly" ];
       persistent = lib.mkDefault true;
     };
 

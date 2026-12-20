@@ -186,7 +186,8 @@
         "nixpkgs": "nixpkgs",
         "obsidian-extensions": "obsidian-extensions",
         "plasma-manager": "plasma-manager",
-        "sops-nix": "sops-nix"
+        "sops-nix": "sops-nix",
+        "vscode-extensions": "vscode-extensions"
       }
     },
     "rust-overlay": {
@@ -248,6 +249,26 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "vscode-extensions": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797741009,
+        "narHash": "sha256-3n0ZCxx7l8505Li0vV/kNqUnKIGDjjma9O2CrPEL4kk=",
+        "owner": "nix-community",
+        "repo": "nix-vscode-extensions",
+        "rev": "10e2fb518dfc4d48afc9e82a3dc943d2ab2ec9ad",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "nix-vscode-extensions",
         "type": "github"
       }
     }

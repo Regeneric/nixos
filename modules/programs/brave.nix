@@ -15,14 +15,14 @@
       BraveStatsPingEnabled    = lib.mkDefault false;
       BraveWebDiscoveryEnabled = lib.mkDefault false;
       SystemTitleBarEnabled    = lib.mkDefault true;
+      SpellcheckEnabled        = lib.mkDefault true;
+      SpellcheckLanguage       = lib.mkDefault [ "pl" "en-US" ];
     };
 
     extraOptsRecommended = {
       BookmarkBarEnabled              = lib.mkDefault true;
       BackgroundModeEnabled           = lib.mkDefault false;
       HardwareAccelerationModeEnabled = lib.mkDefault true;
-      SpellcheckEnabled               = lib.mkDefault true;
-      SpellcheckLanguage              = lib.mkDefault [ "pl" "en-US" ];
     };
   };
 }

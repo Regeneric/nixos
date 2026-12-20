@@ -4,9 +4,9 @@ let
   tool = import ../packages/hkk-restore { inherit pkgs; };
   plan = import ../packages/hkk-restore/plan.nix {
     inherit lib;
-    host = config.networking.hostName;
-    disks = config.disko.devices.disk;
-    efiMountPoint = config.boot.loader.efi.efiSysMountPoint;
+    host           = config.networking.hostName;
+    disks          = config.disko.devices.disk;
+    efiMountPoint  = config.boot.loader.efi.efiSysMountPoint;
     secureBootLuks = config.hkk.secureBoot.tpm.enable;
   };
 in
@@ -15,14 +15,16 @@ in
 
   systemd.services.hkk-restore-verify = {
     description = "Verify restored Btrfs mounts and NixOS generation";
-    wantedBy = [ "multi-user.target" ];
-    before = [ "hkk-snapshot-boot.service" "hkk-snapshot-cleanup.service" ];
+    wantedBy    = [ "multi-user.target" ];
+    before      = [ "hkk-snapshot-boot.service" "hkk-snapshot-cleanup.service" ];
+    
     unitConfig = {
       ConditionPathExists = "/nix/var/hkk-snapshots/.restore.json";
-      RequiresMountsFor = "/nix /home";
+      RequiresMountsFor   = "/nix /home";
     };
+    
     serviceConfig = {
-      Type = "oneshot";
+      Type      = "oneshot";
       ExecStart = "${lib.getExe tool} verify-boot";
     };
   };

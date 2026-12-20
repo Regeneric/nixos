@@ -7,18 +7,14 @@
     extensions = lib.mkDefault [
       { id = "nngceckbapebfimnlniiiahkandclblb"; }  # Bitwarden
       { id = "djflhoibgkdhkhhcedjiklpkjnoahfmg"; }  # User-Agent Switcher
-      { id = "hkkdnbjbdnfjmnldiogaepcokpldimao"; }  # CMS Detect
       { id = "jocbgkoackihphodedlefohapackjmna"; }  # Measure It
       { id = "ndpmhjnlfkgfalaieeneneenijondgag"; }  # YouTube Anti Translate
       { id = "mnjggcdmjocbbbhaepdhchncahnbgone"; }  # SponsorBlock
       { id = "eimadpbcbfnmbkopoojfekhnkhdbieeh"; }  # Dark Reader
       { id = "bfbameneiokkgbdmiekhjnmfkcnldhhm"; }  # Web Developer
-      { id = "bhlhnicpbhignbdhedgjhgdocnmhomnp"; }  # ColorZilla
-      { id = "dhdgffkkebhmkfjojejmpbldmpobfkfo"; }  # Tempermonkey
       { id = "gebbhagfogifgggkldgodflihgfeippi"; }  # Return YouTube Dislikes
       { id = "igdgdlihohidgldoodpoljhbhgmdpbol"; }  # History Blocklist
       { id = "lpcaedmchfhocbbapmcbpinfpgnhiddi"; }  # Google Keep
-      { id = "pkehgijcmpdhfbdbbnkijodmdjhbjlgp"; }  # uBlock Origin
       { id = "cimiefiiaegbelhefglklhhakcgmhkai"; }  # Plasma Shell Integration
     ];
 
@@ -32,8 +28,8 @@
     dictionaries = lib.mkDefault (with pkgs.hunspellDictsChromium; [
       en_US
       (mkDictFromChromium {
-        shortName = "pl-pl";
-        dictFileName = "pl-PL-3-0.bdic";
+        shortName        = "pl-pl";
+        dictFileName     = "pl-PL-3-0.bdic";
         shortDescription = "Polish (Poland)";
       })
     ]);

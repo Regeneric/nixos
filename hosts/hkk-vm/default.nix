@@ -8,6 +8,7 @@
     ./hardware-configuration.nix
     ./bluetooth.nix
     ./disko.nix
+    ./packages.nix
     ./pihole.nix
     ./smart.nix
     ./sops.nix

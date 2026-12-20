@@ -8,6 +8,8 @@
     ./hardware-configuration.nix
     ./admin-password.nix
     ./disko.nix
+    ./kernel.nix
+    ./login-display.nix
     ./pam.nix
     ./pihole.nix
     ./rescue.nix
@@ -16,6 +18,7 @@
     ./storage.nix
     ./ssh.nix
     ./swap.nix
+    ./udisks.nix
 
     ../../modules
   ];

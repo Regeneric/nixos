@@ -22,6 +22,9 @@
 
     obsidian-extensions.url = "github:karaolidis/nix-obsidian-extensions";
     obsidian-extensions.inputs.nixpkgs.follows = "nixpkgs";
+
+    vscode-extensions.url = "github:nix-community/nix-vscode-extensions";
+    vscode-extensions.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs = {
@@ -32,7 +35,8 @@
     sops-nix,
     lanzaboote,
     plasma-manager,
-    obsidian-extensions
+    obsidian-extensions,
+    vscode-extensions
   }:
   let
     patchedLanzaboote = nixpkgs.legacyPackages.x86_64-linux.applyPatches {
@@ -61,6 +65,7 @@
         {
           nixpkgs.overlays = [
             obsidian-extensions.overlays.default
+            vscode-extensions.overlays.default
           ];
 
           home-manager.sharedModules = [
@@ -84,6 +89,12 @@
           lanzabooteModule
         ];
       };
+    };
+  
+    # Repo specific VSCodium extensions
+    devShells.x86_64-linux.default = import ./home/programs/vscodium/shell.nix {
+      pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      extraExtensions = [ ];
     };
 
     packages.x86_64-linux = {

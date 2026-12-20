@@ -74,8 +74,8 @@
           LocalTabTitleFormat      = lib.mkDefault "%d : %n";
           RemoteTabTitleFormat     = lib.mkDefault "(%u) %H";
           StartInCurrentSessionDir = lib.mkDefault true;
-          TerminalColumns          = lib.mkDefault 110;   # TBC
-          TerminalRows             = lib.mkDefault 32;    # TBC
+          TerminalColumns          = lib.mkDefault 155;   # TBC
+          TerminalRows             = lib.mkDefault 40;    # TBC
           TerminalMargin           = lib.mkDefault 2;     # TBC
           TerminalCenter           = lib.mkDefault true;
           ShowTerminalSizeHint     = lib.mkDefault true;

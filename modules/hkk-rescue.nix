@@ -116,8 +116,8 @@ in
       };
 
       serviceConfig = {
-        Type           = "oneshot";
-        UMask          = "0077";
+        Type            = "oneshot";
+        UMask           = "0077";
         TimeoutStartSec = "30min";
 
         ExecStart = "${lib.getExe tool} install";
