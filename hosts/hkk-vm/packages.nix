@@ -1,8 +1,20 @@
-{
-  programs.steam.enable = false;
+{ pkgs, ... }:
 
-  home-manager.users.hkk.programs = {
-    vscodium.enable = false;
-    vesktop.enable  = false;
+{
+  programs = {
+    steam.enable = false;
+  };
+
+  home-manager.users.hkk = {
+    home.excludePackages = with pkgs; [
+      saleae-logic-2
+      pulseview
+      sigrok-cli
+    ];
+
+    programs = {
+      vscodium.enable = false;
+      vesktop.enable  = false;
+    };
   };
 }

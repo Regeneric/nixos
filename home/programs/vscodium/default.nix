@@ -1,5 +1,8 @@
 { lib, pkgs, ... }:
 
+let
+  common = import ./profiles/common.nix { inherit pkgs; };
+in
 {
   programs.vscodium = {
     mutableExtensionsDir = lib.mkDefault true;
@@ -7,12 +10,8 @@
     profiles.default = {
       mutableUserSettings = lib.mkDefault true;
 
-      userSettings = {
-        "window.titleBarStyle"            = lib.mkDefault "native";
-        "window.customTitleBarVisibility" = lib.mkDefault "never";
-      };
-
-      extensions = import ./common.nix { inherit pkgs; };
+      userSettings = lib.mapAttrs (_: lib.mkDefault) common.userSettings;
+      extensions   = common.extensions;
     };
   };
 }

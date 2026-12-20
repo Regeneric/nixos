@@ -26,11 +26,12 @@ in
   imports = [
     ./aliases.nix
     ./atuin.nix
-    ./direnv.nix
     ./eza.nix
     ./fzf.nix
     ./starship.nix
     ./zoxide.nix
+
+    ./direnv
   ];
 
   home.packages = with pkgs; [

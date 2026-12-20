@@ -2,7 +2,7 @@
 
 {
   # Home Manager
-  home-manager.users.hkk = {
+  home-manager.users.hkk = { config, ... }: {
     imports = [
       ./brave.nix
       ./discord.nix
@@ -12,11 +12,25 @@
       ./vscodium
     ];
 
-    home.packages = with pkgs; [
+    options.home = {
+      excludePackages = lib.mkOption {
+        type    = lib.types.listOf lib.types.package;
+        default = [ ];
+      };
+
+      packages = lib.mkOption {
+        apply = lib.subtractLists config.home.excludePackages;
+      };
+    };
+
+    config.home.packages = with pkgs; [
       kdePackages.filelight
+      saleae-logic-2
+      pulseview
+      sigrok-cli
     ];
 
-    programs = {
+    config.programs = {
       git.enable       = lib.mkDefault true;
       vim.enable       = lib.mkDefault true;
       btop.enable      = lib.mkDefault true;

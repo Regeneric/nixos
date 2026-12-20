@@ -15,6 +15,7 @@
     ./sops.nix
     ./ssh.nix
     ./swap.nix
+    ./udev.nix
 
     ../../modules
   ];

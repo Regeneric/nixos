@@ -79,7 +79,7 @@ repo_git() {
 
 export GIT_TERMINAL_PROMPT=0
 repo_git init -q -b master
-repo_git remote add origin https://github.com/Regeneric/nixos-hkk.git
+repo_git remote add origin https://github.com/Regeneric/nixos.git
 
 if [[ -e $PWD/.git && -f $PWD/flake.nix && -f $PWD/packages/hkk-install/install.sh ]]; then
   echo 'Reading Git history from the local repository.'

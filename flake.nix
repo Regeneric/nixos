@@ -91,11 +91,23 @@
       };
     };
   
-    # Repo specific VSCodium extensions
-    devShells.x86_64-linux.default = import ./home/programs/vscodium/shell.nix {
-      pkgs = nixpkgs.legacyPackages.x86_64-linux;
-      extraExtensions = [ ];
-    };
+    devShells.x86_64-linux =
+      let
+        pkgs = nixpkgs.legacyPackages.x86_64-linux.extend vscode-extensions.overlays.default;
+        lib  = nixpkgs.lib;
+
+        codium = import ./home/programs/vscodium/launcher.nix {
+          inherit pkgs;
+          profile = ./home/programs/vscodium/profiles/nixos.nix;
+        };
+      in
+      {
+        # Repo specific VSCodium extensions
+        default = pkgs.mkShellNoCC {
+          packages = [ codium ];
+        };
+      } // (import ./development/rpi-pico { inherit lib pkgs; });
+
 
     packages.x86_64-linux = {
       hkk-install = import ./packages/hkk-install { inherit self; };
