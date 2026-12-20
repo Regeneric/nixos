@@ -5,8 +5,9 @@
     services.fprintd.enablePam = lib.mkDefault false;
 
     security.pam.services.kde-fingerprint = {
-      fprintAuth = lib.mkDefault true;
-      unixAuth   = lib.mkDefault false;
+      fprintAuth = lib.mkForce (config.hkk.pam.kde.primary == "fingerprint");
+      unixAuth   = lib.mkForce false;
+      u2f.enable = lib.mkForce false;
     };
   };
 }

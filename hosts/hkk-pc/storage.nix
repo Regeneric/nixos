@@ -39,7 +39,7 @@ in
     };
   };
 
-  # hkk-rescue LUKS container will be opened only for the hkk-rescue update procedure 
+  # hkk-rescue LUKS container will be opened only for the hkk-rescue update procedure
   hkk.storage.luks.containers.rescue = {
     image      = "/nix/var/secrets/rescue.luks";
     mountpoint = "/nix/var/secrets/rescue";
@@ -65,7 +65,15 @@ in
     ];
 
     subvolumes = {
-      "/storage" = "@storage"; 
+      "/storage" = "@storage";
+    };
+
+    permissions = {
+      "/storage" = {
+        owner = "hkk";
+        group = "users";
+        mode  = "0770";
+      };
     };
   };
 
@@ -84,15 +92,59 @@ in
       "nodev"
       "nosuid"
     ];
-    
+
     subvolumes = {
       "/home/hkk/.cache"          = "@cache_hkk";
       "/tmp"                      = "@tmp";
       "/var/tmp"                  = "@var_tmp";
       "/var/cache"                = "@var_cache";
       "/var/log"                  = "@var_log";
-      "/var/tmp/nix-build"        = "@nix_build";
+      "/nix/var/nix/builds"       = "@nix_build";
       "/var/lib/systemd/coredump" = "@coredump";
+    };
+
+    permissions = {
+      "/home/hkk/.cache" = {
+        owner = "hkk";
+        group = config.users.users.hkk.group;
+        mode  = "0700";
+      };
+
+      "/tmp" = {
+        owner = "root";
+        group = "root";
+        mode  = "1777";
+      };
+
+      "/var/tmp" = {
+        owner = "root";
+        group = "root";
+        mode  = "1777";
+      };
+
+      "/var/cache" = {
+        owner = "root";
+        group = "root";
+        mode  = "0755";
+      };
+
+      "/var/log" = {
+        owner = "root";
+        group = "root";
+        mode  = "0755";
+      };
+
+      "/nix/var/nix/builds" = {
+        owner = "root";
+        group = "root";
+        mode  = "0755";
+      };
+
+      "/var/lib/systemd/coredump" = {
+        owner = "root";
+        group = "root";
+        mode  = "0755";
+      };
     };
   };
 
@@ -108,9 +160,17 @@ in
       "noexec"
       "nofail"
     ];
-    
+
     subvolumes = {
       "/swap" = "@swap";
+    };
+
+    permissions = {
+      "/swap" = {
+        owner = "root";
+        group = "root";
+        mode  = "0700";
+      };
     };
   };
 }

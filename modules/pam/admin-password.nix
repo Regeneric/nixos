@@ -28,7 +28,7 @@ let
 
         admin-password = {
           order      = unixOrder - 1;
-          control    = if service.u2f.enable
+          control    = if service.u2f.enable || service.fprintAuth
             then "[success=1 default=die]"
             else "[success=done default=die]";
           modulePath = "${pamPwdfile}/lib/security/pam_pwdfile.so";
@@ -96,12 +96,18 @@ in
           (lib.attrValues enabledRules);
 
         ruleNames = map (rule: rule.name) orderedRules;
+        policy    = if name == "polkit-1" then config.hkk.pam.polkit else config.hkk.pam.sudo;
+        factors =
+          lib.optional (service.fprintAuth && policy.primary == "fingerprint") "fprintd"
+          ++ lib.optional service.u2f.enable "u2f"
+          ++ lib.optional (service.fprintAuth && policy.primary == "u2f") "fprintd";
+
 
         expectedRules = [
           "admin-user"
           "admin-password"
           "unix"
-        ] ++ lib.optional service.u2f.enable "u2f" ++ [
+        ] ++ factors ++ [
           "deny"
         ];
       in
@@ -109,7 +115,8 @@ in
         assertion =
           ruleNames == expectedRules
           && rules.unix.control ==
-            (if service.u2f.enable then "requisite" else "sufficient")
+            (if factors != [] then "requisite" else "sufficient")
+          && (!service.fprintAuth || rules.fprintd.control == "sufficient")
           && (!service.u2f.enable || rules.u2f.control == "sufficient")
           && rules.deny.control == "required";
 

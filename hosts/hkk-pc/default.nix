@@ -8,6 +8,7 @@
     ./hardware-configuration.nix
     ./admin-password.nix
     ./disko.nix
+    ./pam.nix
     ./pihole.nix
     ./rescue.nix
     ./secure-boot.nix

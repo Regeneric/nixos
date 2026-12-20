@@ -5,7 +5,7 @@ let
   su     = config.security.pam.services.su;
   login  = config.security.pam.services.login;
   kde    = config.security.pam.services.kde;
-  polkit = config.security.pam.services.polkit-1; 
+  polkit = config.security.pam.services.polkit-1;
 
   auth_order = service: {
     u2f = {
@@ -36,18 +36,4 @@ in
     source = ../../secrets/u2f-mappings;
     mode   = "0444";
   };
-
-  security.pam.services = {
-    sudo  = auth_order sudo;
-    su    = auth_order su;
-    login = auth_order login;
-    kde   = auth_order kde // {
-      allowNullPassword = lib.mkIf kde.u2f.enable (lib.mkForce false);
-    };
-    polkit-1 = auth_order polkit;
-  };
-
-  security.sudo.extraConfig = lib.mkIf sudo.u2f.enable ''
-    Defaults timestamp_timeout=0
-  '';
 }
