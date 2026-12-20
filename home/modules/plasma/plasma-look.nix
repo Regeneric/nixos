@@ -7,13 +7,13 @@
 
   programs.plasma = {
     workspace = {
-      theme = lib.mkDefault "breeze-dark";
+      theme       = lib.mkDefault "breeze-dark";
       colorScheme = lib.mkDefault "BreezeDark";
-      iconTheme = lib.mkDefault "breeze-dark";
+      iconTheme   = lib.mkDefault "breeze-dark";
 
       cursor = {
         theme = lib.mkDefault "Breeze_Snow";
-        size = lib.mkDefault 24;
+        size  = lib.mkDefault 24;
       };
     };
 
@@ -21,34 +21,46 @@
       borderlessMaximizedWindows = lib.mkDefault true;
     };
 
+    configFile."kwinrc" = {
+      ElectricBorders = {
+        TopLeft     = lib.mkDefault "None";
+        TopRight    = lib.mkDefault "None";
+        BottomLeft  = lib.mkDefault "None";
+        BottomRight = lib.mkDefault "None";
+      };
+
+      # Overview binds the top-left corner separately. 9 is KWin's ElectricNone.
+      "Effect-overview".BorderActivate = lib.mkDefault 9;
+    };
+
     fonts = {
       general = {
-        family = lib.mkDefault "Noto Sans";
+        family    = lib.mkDefault "Noto Sans";
         pointSize = lib.mkDefault 10;
       };
 
       fixedWidth = {
-        family = lib.mkDefault "JetBrainsMono Nerd Font Mono";
+        family    = lib.mkDefault "JetBrainsMono Nerd Font Mono";
         pointSize = lib.mkDefault 10;
       };
 
       small = {
-        family = lib.mkDefault "Noto Sans";
+        family    = lib.mkDefault "Noto Sans";
         pointSize = lib.mkDefault 8;
       };
 
       toolbar = {
-        family = lib.mkDefault "Noto Sans";
+        family    = lib.mkDefault "Noto Sans";
         pointSize = lib.mkDefault 10;
       };
 
       menu = {
-        family = lib.mkDefault "Noto Sans";
+        family    = lib.mkDefault "Noto Sans";
         pointSize = lib.mkDefault 10;
       };
 
       windowTitle = {
-        family = lib.mkDefault "Noto Sans";
+        family    = lib.mkDefault "Noto Sans";
         pointSize = lib.mkDefault 10;
       };
     };
