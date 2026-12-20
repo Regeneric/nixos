@@ -43,7 +43,9 @@ in
   name = "rpi-pico";
 
   userSettings = {
-    "cmake.buildBeforeRun" = true;
+    "cmake.buildBeforeRun"      = true;
+    "cmake.buildDirectory"      = "\${workspaceFolder}/build/\${env:PICO_BOARD}/\${env:PICO_PLATFORM}/\${buildType}";
+    "cmake.copyCompileCommands" = "\${workspaceFolder}/build/compile_commands.json";
 
     "terminal.integrated.profiles.linux"."Pico UART" = {
       path         = "${uart}/bin/pico-uart";

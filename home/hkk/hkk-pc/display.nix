@@ -16,7 +16,7 @@
 
     "HDMI-A-2" = {
       mode               = "1920x1080@60";
-      postion            = "2560,0";
+      position           = "2560,0";
       priority           = "2";
       scale              = "0.941667";
       rotation           = "none";

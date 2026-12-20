@@ -68,4 +68,7 @@ if [[ -n $CODIUM_TASKS ]]; then
 fi
 
 unset VSCODE_IPC_HOOK_CLI
+if [[ $HOSTNAME == hkk-pc && ${XDG_SESSION_TYPE:-} == wayland ]]; then
+  set -- --disable-features=WaylandFractionalScaleV1 "$@"
+fi
 exec "$CODIUM_BIN" --user-data-dir "$data_dir" "$@"
