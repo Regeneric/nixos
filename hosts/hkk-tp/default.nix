@@ -11,6 +11,7 @@
     ./fingerprint.nix
     ./pam.nix
     ./pihole.nix
+    ./secure-boot.nix
     ./sops.nix
     ./ssh.nix
     ./swap.nix
