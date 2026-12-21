@@ -45,7 +45,7 @@ in
         luks = {
           uuid = "06f80ee2-42b3-4ba1-8a95-c8b0b0048ed3";
           size = "100%";
-          type = "8300";
+          type = "8309";
 
           content = {
             type        = "luks";

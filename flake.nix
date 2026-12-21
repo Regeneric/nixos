@@ -4,6 +4,9 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+    nixos-raspberrypi.url = "github:nvmd/nixos-raspberrypi/1557a96ef107df7bf3ebd088eaeb32f8ca1430e6";
+    nixos-raspberrypi.inputs.nixpkgs.follows = "nixpkgs";
+
     home-manager.url = "github:nix-community/home-manager/master";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -30,6 +33,7 @@
   outputs = {
     self,
     nixpkgs,
+    nixos-raspberrypi,
     home-manager,
     disko,
     sops-nix,
@@ -52,15 +56,18 @@
 
     mkHost = name: nixpkgs.lib.nixosSystem {
       specialArgs = nixpkgs.lib.optionalAttrs (name == "hkk-pc") {
-        hkkRescueConfig = self.nixosConfigurations.hkk-rescue.config;
-      };
+          hkkRescueConfig = self.nixosConfigurations.hkk-rescue.config;
+        }
+        // nixpkgs.lib.optionalAttrs (name == "hkk-pi") {
+          inherit nixos-raspberrypi;
+        };
 
       modules = [
         ./hosts/${name}
         home-manager.nixosModules.home-manager
         disko.nixosModules.disko
         sops-nix.nixosModules.sops
-        lanzabooteModule
+        (if name == "hkk-pi" then lanzaboote.nixosModules.lanzaboote else lanzabooteModule)
 
         {
           nixpkgs.overlays = [
@@ -80,6 +87,7 @@
       "hkk-vm"
       "hkk-tp"
       "hkk-pc"
+      "hkk-pi"
     ] mkHost // {
       hkk-rescue = nixpkgs.lib.nixosSystem {
         specialArgs.hkkPcRestorePlan = self.nixosConfigurations.hkk-pc.config.system.build.hkkRestorePlan;
@@ -91,9 +99,9 @@
       };
     };
   
-    devShells.x86_64-linux =
+    devShells = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (system:
       let
-        pkgs = nixpkgs.legacyPackages.x86_64-linux.extend vscode-extensions.overlays.default;
+        pkgs = nixpkgs.legacyPackages.${system}.extend vscode-extensions.overlays.default;
         lib  = nixpkgs.lib;
 
         codium = import ./home/programs/vscodium/launcher.nix {
@@ -106,8 +114,14 @@
         default = pkgs.mkShellNoCC {
           packages = [ codium ];
         };
-      } // (import ./development/rpi-pico { inherit lib pkgs; });
+      } // (import ./development/rpi-pico { inherit lib pkgs; })
+    );
 
+
+    packages.aarch64-linux.hkk-install = import ./packages/hkk-install {
+      inherit self;
+      system = "aarch64-linux";
+    };
 
     packages.x86_64-linux = {
       hkk-install = import ./packages/hkk-install { inherit self; };

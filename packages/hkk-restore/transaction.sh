@@ -40,15 +40,15 @@ begin_transaction() (
     fi
     printf 'Previous profile: %s\n' "${previous:-unavailable}"
     if boot_mode "$mode"; then
-      printf '  Generate signed boot files for generation %s on %s\n' "$generation" "$efi"
+      printf '  Generate %s boot files for generation %s on %s\n' "$boot_description" "$generation" "$efi"
       if [[ $mode != repair-boot ]]; then printf '  Select profile %s\n' "$system"; fi
     fi
     if [[ $online == true ]]; then printf 'Changes would take effect after reboot.\n'; fi
     return 0
   fi
 
-  if boot_mode "$mode"; then prepare_boot "$system" "$efi" "$generation"; fi
   rid=$(uuidgen)
+  if boot_mode "$mode"; then prepare_boot "$system" "$efi" "$generation" "$rid"; fi
   save -n --arg rid "$rid" --arg id "$id" --arg previous "$previous" \
     --arg undo "$undo_of" --arg previous_generation "$previous_generation" \
     --arg generation "${generation:-}" --arg phase "$phase" --arg mode "$mode" --arg system "$system" --arg efi "$efi" \
@@ -103,7 +103,7 @@ resume() (
       if [[ $cmd == resume ]]; then
         signing_uuid=$(jq -r '.signing_uuid // empty' "$journal")
         validate_boot_target "$system" "$efi"
-        prepare_boot "$system" "$efi" "$generation"
+        prepare_boot "$system" "$efi" "$generation" "$rid"
       fi;;
     *) fail 'Invalid mode';;
   esac

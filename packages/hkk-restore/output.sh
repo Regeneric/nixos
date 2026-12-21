@@ -37,8 +37,8 @@ hkk-restore undo --online RESTORE-ID
 hkk-restore purge --online RESTORE-ID --yes
 hkk-restore resume --online
 
-hkk-restore restore TOP TRANSACTION pre|post root|home|both|system|combined [EFI]
-hkk-restore repair-boot TOP EFI [--generation N]
+hkk-restore restore TOP TRANSACTION pre|post root|home|both|system|combined [BOOT]
+hkk-restore repair-boot TOP BOOT [--generation N]
 hkk-restore single TOP root|home NUMBER
 hkk-restore undo TOP RESTORE-ID
 hkk-restore resume TOP
@@ -47,7 +47,7 @@ hkk-restore purge TOP RESTORE-ID --yes
 Snapshot restores keep the originals and await verification after reboot.
 Undo exchanges a verified restore's originals with its current subvolumes.
 It preserves later writes under a new restore ID. Use that ID to undo the undo.
-Undo of system or combined is offline only and reuses the recorded EFI partition.
+Undo of system or combined is offline only and reuses the recorded boot partition.
 Purge permanently removes archived originals and releases their GC root.
 History and Snapper snapshots remain. Online purge requires a verified reboot.
 Repeat purge with the same ID and --yes to finish an interrupted purge.
@@ -56,9 +56,10 @@ system and combined require a generation supporting restore protocol 1.
 TOP: sole offline mount of the filesystem, subvolid=5.
 Offline only: system restores root, profile and boot files. Combined also restores home.
 repair-boot rewrites boot files, keeping the profile and subvolumes unchanged.
-It selects the current profile or --generation N as the loader.conf default.
-EFI: by-partuuid path for manual boot operations. Sessions use the host plan.
-Boot operations (including --dry-run and resume) prompt for the recovery
+It selects the current profile or --generation N via loader.conf (EFI)
+or os_prefix in config.txt (Raspberry Pi). Use a native rescue system.
+BOOT: by-partuuid path of the EFI or Pi firmware partition for manual operations.
+Sessions use the host plan. EFI operations (including --dry-run and resume) prompt for the recovery
 passphrase if secureboot.luks is present or required. No TPM access is needed.
 HELP
 }

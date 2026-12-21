@@ -23,7 +23,7 @@
       };
     };
 
-    config.home.packages = with pkgs; [
+    config.home.packages = with pkgs; lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) [
       kdePackages.filelight
       saleae-logic-2
       pulseview

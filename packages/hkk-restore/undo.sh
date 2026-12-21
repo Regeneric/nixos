@@ -15,7 +15,7 @@ start_undo() {
     generation=$(jq -r '.previous_generation // empty' "$file")
     efi=$(jq -er .efi "$file")
     if [[ $managed == true ]]; then
-      [[ $efi == "$(resolve_efi '')" ]] || fail 'Recorded EFI does not match the session'
+      [[ $efi == "$(resolve_efi '')" ]] || fail 'Recorded boot partition does not match the session'
     fi
   elif [[ $verify_store == true ]]; then
     fail 'Use --verify-store with check or a boot operation'

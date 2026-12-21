@@ -49,15 +49,24 @@ let
     then fail "${path} must belong to the same Btrfs as /"
     else volume.name;
 
-  esp = one "EFI partition mounted at ${efiMountPoint}"
-    (p: (p.content.mountpoint or null) == efiMountPoint) partitions;
+  mountedAt = path: p: (p.content.mountpoint or null) == path;
+  # Prefer the existing EFI layout even if another disk has a firmware partition.
+  firmwarePath = "/boot/firmware";
+  pi = !(lib.any (mountedAt efiMountPoint) partitions)
+    && lib.any (mountedAt firmwarePath) partitions;
+  bootPath = if pi then firmwarePath else efiMountPoint;
+  kind = if pi then "Raspberry Pi firmware" else "EFI";
+  boot = one "${kind} partition mounted at ${bootPath}" (mountedAt bootPath) partitions;
+  types = if pi then [ "0700" "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7" ]
+    else [ "ef00" "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" ];
 in
+assert lib.assertMsg (!pi || !secureBootLuks) "hkk-restore (${host}): Pi firmware cannot use Lanzaboote keys";
 assert lib.assertMsg (
-  lib.elem (lib.toLower esp.type) [ "ef00" "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" ]
-  && esp.content.type == "filesystem" && esp.content.format == "vfat"
-) "hkk-restore (${host}): ${efiMountPoint} must be a VFAT EFI System Partition";
+  lib.elem (lib.toLower boot.type) types
+  && boot.content.type == "filesystem" && boot.content.format == "vfat"
+) "hkk-restore (${host}): expected a VFAT ${kind} partition at ${bootPath}";
 {
-  schemaVersion = 1;
+  schemaVersion = if pi then 2 else 1;
   inherit host;
 
   root = {
@@ -67,11 +76,11 @@ assert lib.assertMsg (
     filesystem = "btrfs";
   };
 
-  efi = {
-    partuuid = uniqueID efiMountPoint esp;
-    filesystem = esp.content.format;
-    mountpoint = efiMountPoint;
-  };
+  ${if pi then "firmware" else "efi"} = {
+    partuuid = uniqueID bootPath boot;
+    filesystem = boot.content.format;
+    mountpoint = bootPath;
+  } // lib.optionalAttrs pi { loader = "raspberrypi-kernel"; };
 
   subvolumes = {
     root          = root.name;

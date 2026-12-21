@@ -11,6 +11,7 @@ let
     ./snapshots.sh
     ./validation.sh
     ./store.sh
+    ./raspberry-pi.sh
     ./bootloader.sh
     ./archive.sh
     ./undo.sh
@@ -25,6 +26,7 @@ pkgs.writeShellApplication {
   runtimeInputs = with pkgs; [
     coreutils
     diffutils
+    findutils
     util-linux
     gnugrep
     jq

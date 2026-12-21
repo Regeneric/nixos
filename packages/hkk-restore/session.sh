@@ -79,7 +79,7 @@ cleanup_open() {
 }
 
 open_session() {
-  local file plan root_dev efi_id efi_dev
+  local file plan root_dev boot_id boot_dev boot_type=$efi_type label=EFI
   [[ $# == 1 || ( $# == 3 && $2 == --plan ) ]] || fail 'Usage: hkk-restore open HOST [--plan FILE]'
   [[ ! -e $session ]] || fail 'A session is already open'
   host=$1
@@ -89,7 +89,11 @@ open_session() {
   digest=$(plan_hash "$plan")
   part=$(jq -r .root.partuuid <<< "$plan")
   encrypted=$(jq -r .root.encrypted <<< "$plan")
-  efi_id=$(jq -r .efi.partuuid <<< "$plan")
+  boot_id=$(jq -r '(.efi // .firmware).partuuid' <<< "$plan")
+  if [[ $(jq -r .schemaVersion <<< "$plan") == 2 ]]; then
+    boot_type=$pi_type
+    label='Raspberry Pi firmware'
+  fi
   session_paths
 
   root_dev=$(partition_path "$part") || fail "Root PARTUUID missing or ambiguous: $part"
@@ -122,12 +126,12 @@ open_session() {
   if ! matching_plan; then
     printf 'WARNING: Local plan missing or different. Session restricted to inspection.\n' >&2
   fi
-  if efi_dev=$(partition_path "$efi_id") &&
-     [[ $(blkid -p -s PART_ENTRY_TYPE -o value "$efi_dev") == c12a7328-f81f-11d2-ba4b-00a0c93ec93b &&
-        $(blkid -p -s TYPE -o value "$efi_dev") == vfat ]]; then
-    printf 'EFI partition: %s (detected only)\n' "$efi_dev"
+  if boot_dev=$(partition_path "$boot_id") &&
+     [[ $(blkid -p -s PART_ENTRY_TYPE -o value "$boot_dev") == "$boot_type" &&
+        $(blkid -p -s TYPE -o value "$boot_dev") == vfat ]]; then
+    printf '%s partition: %s (detected only)\n' "$label" "$boot_dev"
   else
-    printf 'WARNING: EFI partition missing, ambiguous or invalid.\n' >&2
+    printf 'WARNING: %s partition missing, ambiguous or invalid.\n' "$label" >&2
   fi
   save_session
   trap - EXIT

@@ -3,24 +3,105 @@ die() {
   exit 1
 }
 
-usage="Usage: hkk-install $host [--dry-run]"
+usage="Usage: hkk-install HOST [--dry-run]
+Targets for $platform: ${hosts[*]}"
 case ${1:-} in
   -h|--help) echo "$usage"; exit 0 ;;
-  "$host") ;;
-  *) die "$usage" ;;
+  "") die "$usage" ;;
 esac
 [[ $# == 1 || ( $# == 2 && $2 == --dry-run ) ]] || die "$usage"
-[[ $EUID == 0 && -t 0 ]] || die 'Run from an interactive root terminal on the NixOS LiveISO.'
-[[ -d /sys/firmware/efi/efivars ]] || die 'Boot in UEFI mode.'
-[[ -c /dev/tpmrm0 ]] || echo 'TPM unavailable. Use LUKS passphrases and defer TPM migration.'
+host=$1
+[[ " ${hosts[*]} " == *" $host "* && $host =~ ^hkk-[a-z]+$ ]] ||
+  die "Unsupported target '$host'. $usage"
+[[ $(uname -m)-linux == "$platform" ]] || die "Run on a native $platform live system."
+[[ $EUID == 0 && -t 0 ]] || die 'Run from an interactive root terminal on the NixOS live system.'
+if [[ $platform == x86_64-linux ]]; then
+  [[ -d /sys/firmware/efi/efivars ]] || die 'Boot in UEFI mode.'
+  [[ -c /dev/tpmrm0 ]] || echo 'TPM unavailable. Use LUKS passphrases and defer TPM migration.'
+  if [[ $host == hkk-vm ]]; then
+    systemd-detect-virt --vm --quiet || die 'The /dev/vda layout requires a virtual machine.'
+  fi
+fi
 [[ -e /etc/NIXOS && ! -L /mnt ]] || die 'Expected a NixOS live system and a safe /mnt.'
 exec 9>/run/hkk-install.lock
 flock -n 9 || die 'Installation already in progress.'
 unset IN_DISKO_TEST password GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
 export LC_ALL=C
 
+work=$(mktemp -d /run/hkk-install.XXXXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+
+# Use the exact flake files for both Disko and nixos-install.
+repo="$work/nixos"
+[[ -s $source/flake.nix && -s $source/flake.lock ]] || die 'Incomplete flake source.'
+[[ ! -e $source/.git && ! -L $source/.git ]] || die 'Unexpected Git metadata in flake source.'
+cp -R -- "$source" "$repo"
+chmod -R u+rwX,go-w "$repo"
+
+repo_git() {
+  git -C "$repo" "$@"
+}
+
+export GIT_TERMINAL_PROMPT=0
+repo_git init -q -b master
+repo_git remote add origin https://github.com/Regeneric/nixos.git
+
+if [[ -e $PWD/.git && -f $PWD/flake.nix && -f $PWD/packages/hkk-install/install.sh ]] &&
+   [[ -z $revision || $(git rev-parse --verify HEAD) == "$revision" ]]; then
+  echo 'Reading Git history from the local repository.'
+  repo_git fetch --no-tags "$PWD" refs/heads/master 'refs/remotes/origin/*:refs/remotes/origin/*'
+  tip=$(repo_git rev-parse --verify FETCH_HEAD)
+else
+  echo 'Fetching master history from GitHub.'
+  repo_git fetch --no-tags origin refs/heads/master:refs/remotes/origin/master
+  tip=$(repo_git rev-parse --verify refs/remotes/origin/master)
+fi
+
+# Nix can omit rev when a lock input has changed. In that case only the
+# branch tip is eligible, and its complete tree must still match the source.
+commit=${revision:-$tip}
+[[ $commit =~ ^[0-9a-f]{40}$ ]] || die 'Invalid flake revision.'
+repo_git merge-base --is-ancestor "$commit" "$tip" || die 'The flake revision is not in the selected master history.'
+repo_git update-ref refs/heads/master "$commit"
+repo_git read-tree "$commit"
+repo_git config branch.master.remote origin
+repo_git config branch.master.merge refs/heads/master
+
+changes=$(repo_git status --porcelain --untracked-files=all --ignored)
+[[ -z $changes ]] || die 'Flake files differ from the selected commit. Commit local changes before running the installer.'
+printf 'Verified master at %s. Upstream: origin/master.\n' "$commit"
+
+# Realise only the selected host's Disko script and public installation data.
+plan=$(nix --extra-experimental-features 'nix-command flakes' build --impure --out-link "$work/plan" \
+  --print-out-paths --file "$repo/packages/hkk-install/plan.nix" "$host")
+jq -e --arg host "$host" --arg system "$platform" '
+  .host == $host and .system == $system and
+  (.disks | length > 0) and (.encrypted | length > 0) and (.secrets | length > 0)
+' "$plan" >/dev/null || die 'Invalid installation plan.'
+# Check jq's exit status before accepting any list used for preflight.
+jq -er '.disks[]' "$plan" > "$work/disks"
+jq -er '.encrypted[].name' "$plan" > "$work/mappers"
+jq -er '.encrypted[].uuid' "$plan" > "$work/part-ids"
+jq -er '.secrets[]' "$plan" > "$work/secrets"
+mapfile -t disks < "$work/disks"
+mapfile -t mappers < "$work/mappers"
+mapfile -t part_ids < "$work/part-ids"
+mapfile -t secrets < "$work/secrets"
+root=$(jq -er .root "$plan")
+boot_path=$(jq -er .bootPath "$plan")
+boot_device=$(jq -er .bootDevice "$plan")
+age_path=$(jq -er .agePath "$plan")
+disko=$(jq -er .disko "$plan")
+[[ -x $disko ]] || die 'Missing Disko installer.'
+if [[ $platform == x86_64-linux ]]; then
+  pki=$(jq -er .pki "$plan")
+  sbctl_config=$(jq -er .sbctlConfig "$plan")
+  [[ -s $sbctl_config ]] || die 'Missing sbctl configuration.'
+fi
+
+declare -A disk_seq=()
 check_disks() {
-  local disk info id name mounts
+  local disk info id name mounts seq
   local -A seen=()
   mounts=$(findmnt -rn -o TARGET)
   if grep -Eq '^/mnt(/|$)' <<< "$mounts"; then
@@ -30,10 +111,14 @@ check_disks() {
     [[ ! -e /dev/mapper/$name ]] || die "Mapping already open: $name"
   done
   for disk in "${disks[@]}"; do
+    [[ $disk != /dev/disk/by-id/xxx ]] || die "No SSD identifier configured for $host."
     [[ -b $disk ]] || die "Missing disk: $disk"
     id=$(stat -Lc '%t:%T' "$disk")
     [[ ! ${seen[$id]+x} ]] || die "Duplicate disk: $disk"
     seen[$id]=1
+    seq=$(blockdev --getdiskseq "$disk")
+    [[ -n $seq && ${disk_seq[$disk]:-$seq} == "$seq" ]] || die "Disk replaced: $disk"
+    disk_seq[$disk]=$seq
     info=$(lsblk --json --tree -o NAME,TYPE,RO,MOUNTPOINTS "$disk")
     jq -e '
       .blockdevices | length == 1 and .[0].type == "disk" and
@@ -54,8 +139,6 @@ for i in "${!mappers[@]}"; do
 done
 read -r -p "Path to the $host age key on removable media: " key
 [[ -f $key && -s $key ]] || die 'Missing age identity.'
-work=$(mktemp -d /run/hkk-install.XXXXXXXX)
-trap 'rm -rf -- "$work"' EXIT
 install -m 0400 -- "$key" "$work/age.key"
 recipient=$(age-keygen -y "$work/age.key")
 grep -Eq "^[[:space:]]*-[[:space:]]+&${host}[[:space:]]+${recipient}[[:space:]]*$" "$source/.sops.yaml" ||
@@ -66,52 +149,15 @@ for file in "${secrets[@]}"; do
 done
 echo 'Age identity and SOPS files verified.'
 
-# Use the exact flake files for both Disko and nixos-install.
-repo="$work/nixos"
-[[ -s $source/flake.nix && -s $source/flake.lock ]] || die 'Incomplete flake source.'
-[[ ! -e $source/.git && ! -L $source/.git ]] || die 'Unexpected Git metadata in flake source.'
-cp -R -- "$source" "$repo"
-chmod -R u+rwX,go-w "$repo"
-
-repo_git() {
-  git -C "$repo" "$@"
-}
-
-export GIT_TERMINAL_PROMPT=0
-repo_git init -q -b master
-repo_git remote add origin https://github.com/Regeneric/nixos.git
-
-if [[ -e $PWD/.git && -f $PWD/flake.nix && -f $PWD/packages/hkk-install/install.sh ]]; then
-  echo 'Reading Git history from the local repository.'
-  repo_git fetch --no-tags "$PWD" refs/heads/master 'refs/remotes/origin/*:refs/remotes/origin/*'
-  tip=$(repo_git rev-parse --verify FETCH_HEAD)
-  commit=${revision:-$tip}
-else
-  [[ -n $revision ]] || die 'Missing flake revision. Run from the local repository or use a GitHub flake.'
-  echo 'Fetching master history from GitHub.'
-  repo_git fetch --no-tags origin refs/heads/master:refs/remotes/origin/master
-  tip=$(repo_git rev-parse --verify refs/remotes/origin/master)
-  commit=$revision
-fi
-
-[[ $commit =~ ^[0-9a-f]{40}$ ]] || die 'Invalid flake revision.'
-repo_git merge-base --is-ancestor "$commit" "$tip" || die 'The flake revision is not in the selected master history.'
-repo_git update-ref refs/heads/master "$commit"
-repo_git read-tree "$commit"
-repo_git config branch.master.remote origin
-repo_git config branch.master.merge refs/heads/master
-
-changes=$(repo_git status --porcelain --untracked-files=all --ignored)
-[[ -z $changes ]] || die 'Flake files differ from the selected commit. Commit local changes before running the installer.'
-printf 'Verified master at %s. Upstream: origin/master.\n' "$commit"
-
 if [[ ${2:-} == --dry-run ]]; then
   echo 'Preflight complete. No disks changed.'
   exit 0
 fi
 
-echo 'New Secure Boot keys will be generated. UEFI enrollment is manual.'
-read -r -p "Type ERASE $host to permanently erase all four disks: " answer
+if [[ $platform == x86_64-linux ]]; then
+  echo 'New Secure Boot keys will be generated. UEFI enrollment is manual.'
+fi
+read -r -p "Type ERASE $host to permanently erase the listed disks (${#disks[@]}): " answer
 [[ $answer == "ERASE $host" ]] || die 'Cancelled.'
 check_disks >/dev/null
 bash -e "$disko" --yes-wipe-all-disks
@@ -119,17 +165,21 @@ bash -e "$disko" --yes-wipe-all-disks
 for mount in /mnt /mnt/nix; do
   findmnt -rn -M "$mount" -S "$root" -t btrfs >/dev/null || die "Unexpected filesystem at $mount."
 done
-findmnt -rn -M /mnt/boot -S "$esp" -t vfat >/dev/null || die 'Wrong system ESP.'
-install -d -m 0700 "/mnt${age_path%/*}" "/mnt$pki"
+findmnt -rn -M "/mnt$boot_path" -S "$boot_device" -t vfat >/dev/null || die "Wrong boot partition at $boot_path."
+install -d -m 0700 "/mnt${age_path%/*}"
 install -m 0400 "$work/age.key" "/mnt$age_path"
 rm -- "$work/age.key"
-sed "s|$pki/|/mnt$pki/|g" "$sbctl_config" > "$work/sbctl.conf"
-sbctl --config "$work/sbctl.conf" create-keys
-for name in PK KEK db; do
-  base="/mnt$pki/keys/$name/$name"
-  [[ -s $base.key && -s $base.pem ]] || die "Missing Secure Boot key pair: $name"
-  chmod 0600 "$base.key"
-done
+
+if [[ $platform == x86_64-linux ]]; then
+  install -d -m 0700 "/mnt$pki"
+  sed "s|$pki/|/mnt$pki/|g" "$sbctl_config" > "$work/sbctl.conf"
+  sbctl --config "$work/sbctl.conf" create-keys
+  for name in PK KEK db; do
+    base="/mnt$pki/keys/$name/$name"
+    [[ -s $base.key && -s $base.pem ]] || die "Missing Secure Boot key pair: $name"
+    chmod 0600 "$base.key"
+  done
+fi
 
 target=/mnt/etc/nixos
 [[ ! -L /mnt/etc && ! -L $target ]] || die 'Unsafe configuration path.'
@@ -138,11 +188,13 @@ if [[ -d $target ]]; then
   rmdir -- "$target" || die 'Refusing to overwrite an existing configuration.'
 fi
 cp -aT -- "$repo" "$target"
+chmod 0755 "$target"
 installed_commit=$(git -C "$target" rev-parse --verify HEAD)
 [[ $installed_commit == "$commit" ]] || die 'Installed Git revision mismatch.'
 
 echo 'Building and installing NixOS on the target disk.'
-install_args=(--root /mnt --flake "$target#$host" --no-write-lock-file --no-root-password --no-channel-copy)
+install_args=(--root /mnt --file "$target/packages/hkk-install/systems.nix" --attr "$host"
+  --option extra-experimental-features 'nix-command flakes' --no-root-password --no-channel-copy)
 if ! nixos-install "${install_args[@]}"; then
   echo 'Disks are prepared. Do not format again. Retry from this live session with:' >&2
   printf 'sudo nixos-install' >&2
@@ -151,16 +203,44 @@ if ! nixos-install "${install_args[@]}"; then
   exit 1
 fi
 
-cert="/mnt$pki/keys/db/db.pem"
-shopt -s nullglob
-entries=(/mnt/boot/EFI/Linux/nixos-generation-*.efi)
-(( ${#entries[@]} )) || die 'Missing signed NixOS generation.'
-for image in /mnt/boot/EFI/systemd/systemd-bootx64.efi "${entries[@]}"; do
-  sbverify --cert "$cert" "$image"
-done
+if [[ $platform == x86_64-linux ]]; then
+  cert="/mnt$pki/keys/db/db.pem"
+  shopt -s nullglob
+  entries=(/mnt/boot/EFI/Linux/nixos-generation-*.efi)
+  (( ${#entries[@]} )) || die 'Missing signed NixOS generation.'
+  for image in /mnt/boot/EFI/systemd/systemd-bootx64.efi "${entries[@]}"; do
+    sbverify --cert "$cert" "$image"
+  done
+  echo 'Secure Boot keys have not been enrolled.'
+else
+  fw=/mnt$boot_path
+  grep -Fxq 'os_prefix=nixos/default/' "$fw/config.txt" || die 'Unexpected Pi boot directory.'
+  for file in kernel.img initrd cmdline.txt bcm2712-rpi-500.dtb overlays/README overlays/vc4-kms-v3d.dtbo; do
+    [[ -s $fw/nixos/default/$file ]] || die "Missing Raspberry Pi boot file: $file"
+  done
+  generation=$(readlink /mnt/nix/var/nix/profiles/system)
+  system=$(readlink "/mnt/nix/var/nix/profiles/${generation##*/}")
+  if ! grep -Fqx "$system" "$fw/nixos/default/system-link" ||
+     ! grep -Fq "init=$system/init" "$fw/nixos/default/cmdline.txt"; then
+    die 'Pi boot files do not select the installed system.'
+  fi
+fi
 sync
-echo "$host installed. Keep the age key backup. Secure Boot keys have not been enrolled."
+echo "$host installed. Keep the age key backup."
 echo 'Configuration: /etc/nixos (master tracking origin/master).'
-echo 'Boot with LUKS passphrases for root, work and both storage volumes. Rescue stays locked.'
-echo 'Optional: after verifying Secure Boot and TPM 2.0, run sudo hkk-secrets-migrate --all.'
-echo 'Only after successful migration and PCR policy creation, run sudo hkk-disk-init --init.'
+if [[ $host == hkk-pc ]]; then
+  echo 'Boot with LUKS passphrases for root, work and both storage volumes. Rescue stays locked.'
+else
+  echo 'Boot with the root LUKS passphrase.'
+fi
+if [[ $platform == x86_64-linux ]]; then
+  echo 'Before activating the regular host configuration, verify Secure Boot and TPM 2.0.'
+  if [[ $host == hkk-vm ]]; then
+    echo 'Migrate the age key with sudo hkk-secrets-migrate age.'
+  else
+    echo 'Migrate both key stores with sudo hkk-secrets-migrate --all.'
+  fi
+  if [[ $host == hkk-pc ]]; then
+    echo 'Only after successful migration and PCR policy creation, run sudo hkk-disk-init --init.'
+  fi
+fi

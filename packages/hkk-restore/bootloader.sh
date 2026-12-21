@@ -3,18 +3,22 @@ signing_image=$top/@nix/var/secrets/secureboot.luks
 signing_uuid=
 signing_mapper=
 generation=
+boot_backend=efi
+boot_description=signed
 
 boot_mode() {
   [[ $1 == system || $1 == combined || $1 == repair-boot ]]
 }
 
+# The original transaction journal calls the boot partition "efi".
+# Retain the field for resume and undo, including pre-upgrade journals.
 resolve_efi() {
   [[ $online == false ]] || fail 'Boot operations require an offline mount'
   if [[ $managed == true ]]; then
-    [[ -z $1 ]] || fail 'The session provides the EFI partition'
-    jq -er '"/dev/disk/by-partuuid/" + .efi.partuuid' "$top/@nix/var/hkk-restore/host.json"
+    [[ -z $1 ]] || fail 'The session provides the boot partition'
+    jq -er '"/dev/disk/by-partuuid/" + (.efi // .firmware).partuuid' "$top/@nix/var/hkk-restore/host.json"
   else
-    [[ -n $1 ]] || fail 'Expected EFI by PARTUUID'
+    [[ -n $1 ]] || fail 'Expected boot partition by PARTUUID'
     printf '%s\n' "$1"
   fi
 }
@@ -51,7 +55,7 @@ select_generation() {
 # Read the installer path from the NixOS wrapper without evaluating shell code.
 validate_boot_target() {
   local target=$1 esp=$2 uuid dev entry wrapper installer hook plan expected
-  local root_part source spec protected=false
+  local root_part source spec protected=false arch
   [[ $generation =~ ^[1-9][0-9]{0,8}$ ]] || fail 'Invalid generation number'
   [[ -d $profiles && $(realpath -e -- "$profiles") == "$profiles" ]] || fail 'Unsafe profiles directory'
   if [[ -e $profiles/system-$generation-link || -L $profiles/system-$generation-link ]]; then
@@ -63,13 +67,12 @@ validate_boot_target() {
     fail 'Refusing to overwrite a non-symlink profile'
   fi
   uuid=${esp#/dev/disk/by-partuuid/}
-  [[ $esp == /dev/disk/by-partuuid/* ]] || fail 'Expected EFI by PARTUUID'
-  valid_id "$uuid" || fail 'Invalid EFI PARTUUID'
-  dev=$(partition_path "$uuid") || fail 'EFI partition missing or ambiguous'
-  [[ $(blkid -p -s PART_ENTRY_TYPE -o value "$dev") == c12a7328-f81f-11d2-ba4b-00a0c93ec93b &&
-     $(blkid -p -s TYPE -o value "$dev") == vfat ]] || fail 'Expected a VFAT EFI System Partition'
-  if findmnt -rn -S "$dev" >/dev/null; then fail 'EFI is already mounted'; fi
-  [[ $(blockdev --getro "$dev") == 0 ]] || fail 'EFI device is read-only'
+  [[ $esp == /dev/disk/by-partuuid/* ]] || fail 'Expected boot partition by PARTUUID'
+  valid_id "$uuid" || fail 'Invalid boot PARTUUID'
+  dev=$(partition_path "$uuid") || fail 'Boot partition missing or ambiguous'
+  [[ $(blkid -p -s TYPE -o value "$dev") == vfat ]] || fail 'Expected a VFAT boot partition'
+  if findmnt -rn -S "$dev" >/dev/null; then fail 'Boot partition already mounted'; fi
+  [[ $(blockdev --getro "$dev") == 0 ]] || fail 'Boot device is read-only'
 
   validate_closure "$target"
   if [[ $mode == system || $mode == combined ]]; then
@@ -79,11 +82,20 @@ validate_boot_target() {
     store_file "$target/$entry" >/dev/null || fail "Target $entry unavailable"
   done
   spec=$(store_file "$target/boot.json") || fail 'Missing bootspec'
-  jq -e --arg target "$target" '.["org.nixos.bootspec.v1"] |
-    .toplevel==$target and .system=="x86_64-linux" and .init==($target+"/init")' "$spec" >/dev/null ||
+  arch=$(jq -ers --arg target "$target" 'select(length == 1) | .[0]["org.nixos.bootspec.v1"] |
+    select(.toplevel==$target and .init==($target+"/init")) | .system' "$spec") ||
     fail 'Bootspec does not describe the selected system'
   store_executable "$target/init" || fail 'Missing init'
   source=$(findmnt -rn -v -M "$top" -o SOURCE)
+  case "$arch:$(blkid -p -s PART_ENTRY_TYPE -o value "$dev")" in
+    "aarch64-linux:$pi_type")
+      boot_backend=pi
+      boot_description='Raspberry Pi'
+      validate_pi_target "$target" "$uuid" "$source"
+      return;;
+    "x86_64-linux:$efi_type") boot_backend=efi;;
+    *) fail 'Bootspec architecture and boot partition type do not match';;
+  esac
   for plan in "$top/@nix/var/hkk-restore/host.json" "$top/@nix/store/${target##*/}/hkk-restore/host.json"; do
     [[ -e $plan || -L $plan ]] || continue
     [[ -f $plan && $(realpath -e -- "$plan") == "$plan" ]] || fail 'Invalid EFI plan path'
@@ -182,6 +194,7 @@ cleanup_boot() {
 # Build just this generation on a temporary ESP. Lanzaboote may garbage
 # collect its output, so never give it direct access to the actual ESP.
 prepare_boot() {
+  if [[ $boot_backend == pi ]]; then prepare_pi_boot "$1" "$2" "$4"; return; fi
   local target=$1 esp=$2 number=$3 file rel available needed=0
   local -a entries
   mount --bind "$top/@nix/store" "$stage/store"
@@ -240,7 +253,7 @@ prepare_boot() {
 }
 
 publish_boot() {
-  local mode=$1 target=$2 number=$3 rid=$4 link file dest tmp
+  local mode=$1 target=$2 number=$3 rid=$4 link tmp
   link=system-$number-link
   if [[ $mode != repair-boot && ! -L $profiles/$link ]]; then
     ln -sT -- "$target" "$profiles/$link"
@@ -248,7 +261,23 @@ publish_boot() {
   fi
   [[ $(readlink "$profiles/$link") == "$target" ]] || fail 'Generation link changed'
 
-  # Publish payloads first and loader.conf last, keeping unrelated entries.
+  if [[ $boot_backend == pi ]]; then
+    publish_pi_boot "$rid"
+  else
+    publish_efi_boot "$rid"
+  fi
+  if [[ $mode != repair-boot ]]; then
+    tmp=$profiles/.hkk-$rid
+    ln -sfnT -- "$link" "$tmp"
+    mv -fT -- "$tmp" "$profiles/system"
+    sync -f "$profiles"
+  fi
+  printf 'Installed %s boot files for generation %s.\n' "$boot_description" "$number"
+}
+
+# Publish payloads first and loader.conf last, keeping unrelated entries.
+publish_efi_boot() {
+  local rid=$1 file dest tmp
   for file in "${boot_files[@]}"; do
     dest=$stage/esp/${file#"$stage/image/"}
     if cmp -s "$file" "$dest"; then continue; fi
@@ -260,11 +289,4 @@ publish_boot() {
     sync -f "$dest"
     cmp -s "$file" "$dest" || fail "Failed to verify $dest"
   done
-  if [[ $mode != repair-boot ]]; then
-    tmp=$profiles/.hkk-$rid
-    ln -sfnT -- "$link" "$tmp"
-    mv -fT -- "$tmp" "$profiles/system"
-    sync -f "$profiles"
-  fi
-  printf 'Installed signed boot files for generation %s.\n' "$number"
 }

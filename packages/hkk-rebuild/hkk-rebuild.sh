@@ -224,14 +224,18 @@ valid_plan() {
   jq -es --arg host "$2" '
     def uuid: type == "string" and test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$");
     length == 1 and (.[0] |
-      .schemaVersion == 1 and (.host | type == "string" and length > 0) and
+      (if .schemaVersion == 1 and (has("firmware") | not) then .efi
+       elif .schemaVersion == 2 and (has("efi") | not) and (has("secureBootLuks") | not)
+         and .firmware.loader == "raspberrypi-kernel" and .firmware.mountpoint == "/boot/firmware"
+       then .firmware else null end) as $boot |
+      (.host | type == "string" and length > 0) and
       ($host == "" or .host == $host) and
-      .root.filesystem == "btrfs" and .efi.filesystem == "vfat" and
-      (.root.partuuid | uuid) and (.efi.partuuid | uuid) and
-      .root.partuuid != .efi.partuuid and
+      .root.filesystem == "btrfs" and $boot.filesystem == "vfat" and
+      (.root.partuuid | uuid) and ($boot.partuuid | uuid) and
+      .root.partuuid != $boot.partuuid and
       (if .root.encrypted == true then (.root.mapper | type == "string" and length > 0)
        else .root.encrypted == false and .root.mapper == null end) and
-      ([.efi.mountpoint, (.subvolumes | .root, .home, .nix, .snapshots, .homeSnapshots)]
+      ([$boot.mountpoint, (.subvolumes | .root, .home, .nix, .snapshots, .homeSnapshots)]
        | all(type == "string" and length > 0)))
   ' "$1" >/dev/null
 }

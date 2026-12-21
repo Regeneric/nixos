@@ -40,7 +40,7 @@ in
         root = {
           uuid = "7dcca492-d80a-4c43-8a22-75bb4db99fee";
           size = "100%";
-          type = "8300";
+          type = "8309";
 
           content = {
             type        = "luks";
@@ -126,7 +126,7 @@ in
         rescue = {
           uuid = "ecf4ec23-18f3-45aa-901c-2aae52f633fc";
           size = "24G";
-          type = "8300";
+          type = "8309";
 
           content = {
             type         = "luks";
@@ -162,7 +162,7 @@ in
         work = {
           uuid = "be37d8f3-f241-4d63-95d6-5d15d201660b";
           size = "100%";
-          type = "8300";
+          type = "8309";
 
           content = {
             type         = "luks";
@@ -214,7 +214,7 @@ in
         storage1 = {
           uuid = "b52e9151-ecec-465c-9e8f-d8e69f691a12";
           size = "100%";
-          type = "8300";
+          type = "8309";
 
           content = {
             type         = "luks";
@@ -250,7 +250,7 @@ in
         storage2 = {
           uuid = "0eefba5f-52f9-44b9-98a8-39f2d52198fc";
           size = "100%";
-          type = "8300";
+          type = "8309";
 
           content = {
             type         = "luks";

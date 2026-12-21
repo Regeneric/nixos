@@ -34,19 +34,26 @@ read_plan() {
   jq -ecsS --arg host "$2" '
     def uuid: type == "string" and test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$");
     select(length == 1) | .[0] |
-    select(.schemaVersion == 1 and .host == $host and
+    (if .schemaVersion == 1 and (has("firmware") | not) then .efi
+     elif .schemaVersion == 2 and (has("efi") | not) and (has("secureBootLuks") | not)
+       and .firmware.loader == "raspberrypi-kernel" and .firmware.mountpoint == "/boot/firmware"
+     then .firmware else empty end) as $boot |
+    select(.host == $host and
       (has("secureBootLuks") == false or (.secureBootLuks | type == "boolean")) and
       .root.filesystem == "btrfs" and (.root.partuuid | uuid) and
       (.root.encrypted | type == "boolean") and
       (if .root.encrypted then (.root.mapper | type == "string" and length > 0)
        else .root.mapper == null end) and
-      .efi.filesystem == "vfat" and (.efi.partuuid | uuid) and
-      .efi.partuuid != .root.partuuid and
-      (.efi.mountpoint | type == "string" and startswith("/")) and
+      $boot.filesystem == "vfat" and ($boot.partuuid | uuid) and
+      $boot.partuuid != .root.partuuid and
+      ($boot.mountpoint | type == "string" and startswith("/")) and
       .subvolumes == {root:"@root",home:"@home",nix:"@nix",
                       snapshots:"@snapshots",homeSnapshots:"@home_snapshots"})
   ' < "$1"
 }
+
+efi_type=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+pi_type=ebd0a0a2-b9e5-4433-87c0-68b6b72699c7
 
 # A by-partuuid symlink alone can hide a duplicate UUID on another disk.
 partition_path() {

@@ -25,6 +25,7 @@ source "$scriptDir/store.sh"
 source "$scriptDir/devices.sh"
 source "$scriptDir/journal.sh"
 source "$scriptDir/reconcile.sh"
+source "$scriptDir/raspberry-pi.sh"
 source "$scriptDir/bootloader.sh"
 source "$scriptDir/archive.sh"
 source "$scriptDir/undo.sh"
@@ -61,7 +62,7 @@ case $cmd in
     if [[ $mode == system || $mode == combined ]]; then
       efi=$(resolve_efi "$efi")
     else
-      [[ -z $efi ]] || fail 'Unexpected EFI argument'
+      [[ -z $efi ]] || fail 'Unexpected boot partition argument'
     fi
 
     record=$state/$id/transaction.json
@@ -79,7 +80,7 @@ case $cmd in
   repair-boot)
     efi=
     if [[ $managed == false ]]; then
-      [[ $# -ge 1 ]] || fail 'Expected EFI by PARTUUID'
+      [[ $# -ge 1 ]] || fail 'Expected boot partition by PARTUUID'
       efi=$1
       shift
     fi

@@ -6,6 +6,8 @@
   };
 
   home-manager.users.hkk = {
+    home.packages = with pkgs; [];
+
     home.excludePackages = with pkgs; [
       saleae-logic-2
       pulseview
