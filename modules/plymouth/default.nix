@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ lib, pkgs, ... }:
 
 {
   boot = {
@@ -12,9 +12,5 @@
         })
       ];
     };
-
-    kernelParams = lib.mkIf config.boot.plymouth.enable [
-      "quiet"
-    ];
   };
 }

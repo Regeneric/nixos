@@ -12,6 +12,7 @@
     ./kernel.nix
     ./pam.nix
     ./pihole.nix
+    ./ramdisk.nix
     ./secure-boot.nix
     ./sops.nix
     ./ssh.nix

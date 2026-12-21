@@ -12,6 +12,7 @@
     ./login-display.nix
     ./pam.nix
     ./pihole.nix
+    ./ramdisk.nix
     ./rescue.nix
     ./secure-boot.nix
     ./sops.nix

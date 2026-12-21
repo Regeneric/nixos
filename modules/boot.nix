@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }: 
+{ config, pkgs, lib, ... }: 
 
 {
   boot = {
@@ -13,5 +13,8 @@
     };
 
     kernelPackages = lib.mkDefault pkgs.linuxPackages_latest;    # Latest available kernel
+    kernelParams   = lib.mkIf config.boot.plymouth.enable [
+      "quiet"
+    ];
   };
 }
