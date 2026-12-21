@@ -114,6 +114,7 @@
         default = pkgs.mkShellNoCC {
           packages = [ codium ];
         };
+        # Dev environments can be added here
       } // (import ./development/rpi-pico { inherit lib pkgs; })
     );
 

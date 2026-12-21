@@ -15,13 +15,13 @@
     ./ntp.nix
     ./packages.nix
     ./plasma.nix
-    ./plymouth.nix
     ./secure-boot.nix
     ./sops.nix
     ./users.nix
 
     ./networking
     ./pam
+    ./plymouth
     ./power
     ./programs
     ./ssh
