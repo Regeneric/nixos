@@ -18,6 +18,7 @@
     ./ssh.nix
     ./swap.nix
     ./udev.nix
+    ./udisks.nix
 
     ../../modules
   ];

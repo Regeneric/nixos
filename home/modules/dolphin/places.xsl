@@ -18,6 +18,7 @@
     <place key="music"     title="Music"     icon="folder-music"     url="@music@"/>
     <place key="pictures"  title="Pictures"  icon="folder-pictures"  url="@pictures@"/>
     <place key="videos"    title="Videos"    icon="folder-videos"    url="@videos@"/>
+    @ramdisks@
     <place key="trash"     title="Trash"     icon="user-trash"       url="@trash@"/>
   </xsl:variable>
 
@@ -26,6 +27,7 @@
   <!-- Find existing managed bookmarks and KDE defaults -->
   <xsl:variable name="managed" select="/xbel/bookmark[
     info/metadata/hkkPlace = $places/@key or
+    info/metadata/hkkPlace = 'ramdisk' or
     (info/metadata/isSystemItem = 'true' and title = $places/@title) or
     (title = 'Projects' and (@href = '@legacy@' or @href = '@legacy@/'))
   ]"/>
@@ -67,7 +69,7 @@
                 </xsl:choose>
               </ID>
 
-              <xsl:if test="@key != 'projects'">
+              <xsl:if test="@key != 'projects' and not(starts-with(@key, 'ramdisk:'))">
                 <isSystemItem>true</isSystemItem>
               </xsl:if>
             </metadata>

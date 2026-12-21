@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ osConfig, config, lib, pkgs, ... }:
 
 let
   cfg = config.hkk.dolphin.places;
@@ -27,11 +27,19 @@ let
     trash     = "trash:/";
   };
 
+  ramdisks     = lib.filterAttrs (_: d: d.enable) (osConfig.hkk.storage.ramdisks or {});
+  ramdiskPlace = path: _:
+    let
+      label = lib.escapeXML path;
+    in
+    ''<place key="ramdisk:${label}" title="RAM disk (${label})" icon="memory" url="${local path}"/>'';
+
   rules = pkgs.replaceVars ./places.xsl (
     lib.mapAttrs (
       name: url: lib.optionalString cfg.${name}.enable url
     ) urls // {
-      legacy = local "${home}/Projects";
+      legacy   = local "${home}/Projects";
+      ramdisks = lib.concatMapAttrsStringSep "\n" ramdiskPlace ramdisks;
     }
   );
 in
