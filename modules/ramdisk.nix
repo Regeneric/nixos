@@ -68,6 +68,17 @@ in
       }
     ]) disks);
 
+    fileSystems = lib.mapAttrs (_: d: {
+      device = "tmpfs";
+      fsType = "tmpfs";
+      options = [
+        "size=${d.size}"
+        "mode=0700"
+        "nodev"
+        "nosuid"
+      ] ++ lib.optional (!d.swap) "noswap";
+    }) disks;
+
     systemd.tmpfiles.settings."10-hkk-ramdisks" = lib.mapAttrs (_: d: {
       z = {
         user = d.owner;
