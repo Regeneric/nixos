@@ -71,12 +71,15 @@ in
     fileSystems = lib.mapAttrs (_: d: {
       device = "tmpfs";
       fsType = "tmpfs";
+
       options = [
         "size=${d.size}"
-        "mode=0700"
+        "uid=${d.owner}"
+        "gid=${d.group}"
+        "mode=${d.mode}"
         "nodev"
         "nosuid"
-      ] ++ lib.optional (!d.swap) "noswap";
+      ] ++ lib.optional (!d.enableSwap) "noswap";
     }) disks;
 
     systemd.tmpfiles.settings."10-hkk-ramdisks" = lib.mapAttrs (_: d: {
