@@ -1,0 +1,15 @@
+chain output {
+    type filter hook output priority filter; policy drop;
+
+    # Allow local communication between Pi-hole and Unbound.
+    oifname "lo" accept
+
+    # Allow established connections and related traffic.
+    ct state established,related accept
+
+    # Allow HTTPS for Gravity and MAC vendor database updates.
+    tcp dport 443 accept
+
+    # Allow DNS over TLS exclusively to Cloudflare.
+    tcp dport 853 accept
+}

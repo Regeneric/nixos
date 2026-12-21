@@ -2,7 +2,7 @@
   programs.plasma.display.outputs = {
     "DP-1" = {
       mode               = "2560x1440@170";
-      position           = "0,200";
+      position           = "0,0";
       priority           = "1";
       scale              = "1.0";
       rotation           = "none";
@@ -16,7 +16,7 @@
 
     "HDMI-A-2" = {
       mode               = "1920x1080@60";
-      position           = "2560,0";
+      position           = "2560,192";
       priority           = "2";
       scale              = "0.941667";
       rotation           = "none";

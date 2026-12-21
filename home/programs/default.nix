@@ -28,6 +28,7 @@
       saleae-logic-2
       pulseview
       sigrok-cli
+      spotify
     ];
 
     config.programs = {
@@ -39,6 +40,7 @@
       brave.enable     = lib.mkDefault true;    # brave.nix
       obsidian.enable  = lib.mkDefault true;    # obsidian/default.nix
       vscodium.enable  = lib.mkDefault true;
+      mangohud.enable  = lib.mkDefault true;
     };
   };
 

@@ -303,8 +303,8 @@ let
     serviceConfig.Type = "oneshot";
     serviceConfig.ExecStart = "${pkgs.libnotify}/bin/notify-send --urgency=critical "
       + utils.escapeSystemdExecArgs [
-        "Dysk niedostępny"
-        "Grupa ${name} korzysta z ${group.fallback}/${name} do następnego uruchomienia."
+        "Disk unavailable"
+        "Mount group ${name} is using ${group.fallback}/${name} until the next reboot."
       ];
   };
 in

@@ -14,8 +14,8 @@
   ];
   
   boot.initrd.kernelModules = [ ];
-  boot.kernelModules = [ "kvm-amd" ];
-  boot.extraModulePackages = [ ];
+  boot.kernelModules        = [ "kvm-amd" ];
+  boot.extraModulePackages  = [ ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 }

@@ -19,7 +19,8 @@
         ];
       };
 
-      misc.readOnly = lib.mkDefault true;
+      misc.readOnly   = lib.mkDefault true;
+      ntp.sync.active = lib.mkDefault false;
     };
   };
 

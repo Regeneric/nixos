@@ -62,7 +62,15 @@ in
           useHostResolvConf = false;
           nameservers       = [ "127.0.0.1" ];
           firewall.enable   = true;
-          nftables.enable   = true;
+
+          nftables = {
+            enable = true;
+
+            tables.hkk_pihole = {
+              family  = "inet";
+              content = builtins.readFile ./output.nft;
+            };
+          };
         };
 
         system.stateVersion = "26.11";

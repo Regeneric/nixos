@@ -22,6 +22,8 @@ in
         "file:///etc/profiles/per-user/hkk/share/applications/brave-origin.desktop"
         "file:///run/current-system/sw/share/applications/org.kde.dolphin.desktop"
         "file:///run/current-system/sw/share/applications/org.kde.konsole.desktop"
+        "file:///run/current-system/sw/share/applications/spotify.desktop"
+        "file:///run/current-system/sw/share/applications/steam.desktop"
       ];
 
       maxSectionCount = lib.mkDefault 1;

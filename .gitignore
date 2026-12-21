@@ -4,3 +4,5 @@
 *.pem
 *.agekey
 keys.txt
+.direnv
+.cache

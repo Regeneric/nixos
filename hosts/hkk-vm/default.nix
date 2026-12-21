@@ -10,10 +10,12 @@
     ./disko.nix
     ./packages.nix
     ./pihole.nix
+    ./power.nix
     ./smart.nix
     ./sops.nix
     ./ssh.nix
     ./u2f.nix
+    
     ../../modules
   ];
 

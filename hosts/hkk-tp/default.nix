@@ -9,6 +9,7 @@
     ./admin-password.nix
     ./disko.nix
     ./fingerprint.nix
+    ./kernel.nix
     ./pam.nix
     ./pihole.nix
     ./secure-boot.nix
