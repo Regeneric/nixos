@@ -14,6 +14,11 @@
       };
     };
 
+    kernelParams = [
+      "plymouth.ignore-serial-consoles"
+      "cfg80211.ieee80211_regdom=PL"
+    ];
+
     kernelPackages = pkgs.linuxPackages_rpi5;
   };
 }

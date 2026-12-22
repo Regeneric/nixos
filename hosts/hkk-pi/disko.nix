@@ -19,9 +19,9 @@ in
     "z /home/hkk/.cache 0700 hkk users -"
   ];
 
-  disko.devices.disk.xxx = {
+  disko.devices.disk.xp = {
     type   = "disk";
-    device = "/dev/disk/by-id/xxx";
+    device = "/dev/disk/by-id/nvme-XP1000F256G_QDT2014112357";
 
     content = {
       type = "gpt";
@@ -61,7 +61,6 @@ in
               "--type" "luks2"
               "--cipher" "aes-xts-plain64"
               "--key-size" "512"
-              "--sector-size" "4096"
               "--pbkdf" "argon2id"
             ];
 

@@ -10,7 +10,7 @@
       theme              = lib.mkDefault "breeze-dark";
       colorScheme        = lib.mkDefault "BreezeDark";
       iconTheme          = lib.mkDefault "breeze-dark";
-      splashScreen.theme = lib.mkDefault "com.github.vinceliuice.WhiteSur-dark";
+      # splashScreen.theme = lib.mkDefault "com.github.vinceliuice.WhiteSur-dark";
 
       wallpaper         = lib.mkDefault [
         "${../../../assets/wallpapers/akira1.png}"

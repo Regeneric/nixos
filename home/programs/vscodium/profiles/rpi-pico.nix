@@ -116,5 +116,9 @@ in
     mcu-debug.memory-view
     mcu-debug.rtos-views
     mcu-debug.peripheral-viewer
+    charcoal141.map-view-embedded
+    wibren-wiersma.gcc-stack-usage
+    chris-hock.pioasm
+    badlogicgames.serial-plotter
   ];
 }
