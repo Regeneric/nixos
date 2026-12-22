@@ -9,6 +9,13 @@
       scrollSpeed         = 1.0;
     }
 
-    # Add Kyson mouse
+    {
+      name                = "Kysona M600";
+      vendorId            = "1d57";
+      productId           = "fa60";
+      accelerationProfile = "none";
+      acceleration        = 0.0;
+      scrollSpeed         = 1.0;
+    }
   ];
 }

@@ -14,9 +14,16 @@
       };
     };
 
+    # TBD
+    plymouth.theme = "spinner";
+
     kernelParams = [
       "plymouth.ignore-serial-consoles"
       "cfg80211.ieee80211_regdom=PL"
+    ];
+
+    initrd.kernelModules = [
+      "vc4"
     ];
 
     # kernelPackages = pkgs.linuxPackages_rpi5;
