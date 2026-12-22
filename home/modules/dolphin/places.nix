@@ -32,7 +32,7 @@ let
     let
       label = lib.escapeXML path;
     in
-    ''<place key="ramdisk:${label}" title="RAM disk (${label})" icon="memory" url="${local path}"/>'';
+    ''<place key="ramdisk:${label}" title="RAM Disk (${label})" icon="memory" url="${local path}"/>'';
 
   rules = pkgs.replaceVars ./places.xsl (
     lib.mapAttrs (
