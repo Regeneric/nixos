@@ -1,0 +1,95 @@
+--- a/colorful_sliced/colorful_sliced.script
++++ b/colorful_sliced/colorful_sliced.script
+@@ -4,10 +4,4 @@
+ ## Reddit : @adi1090x
+ 
+-// Screen size
+-screen.w = Window.GetWidth(0);
+-screen.h = Window.GetHeight(0);
+-screen.half.w = Window.GetWidth(0) / 2;
+-screen.half.h = Window.GetHeight(0) / 2;
+-
+ // Question prompt
+ question = null;
+@@ -33,7 +27,36 @@
+ flyingman_sprite = Sprite();
+ 
+-# set image position
+-flyingman_sprite.SetX(Window.GetX() + (Window.GetWidth(0) / 2 - flyingman_image[0].GetWidth() / 2)); # Place images in the center
+-flyingman_sprite.SetY(Window.GetY() + (Window.GetHeight(0) / 2 - flyingman_image[0].GetHeight() / 2));
++fun place_text(item, center_x, height, rows_from_bottom) {
++    if (item != NULL) {
++        item.sprite.SetX(center_x - item.image.GetWidth() / 2);
++        item.sprite.SetY(height - rows_from_bottom * item.image.GetHeight());
++    }
++}
++
++fun update_layout() {
++    center_x = Window.GetWidth() / 2;
++    height = Window.GetHeight();
++    flyingman_sprite.SetX(center_x - flyingman_image[0].GetWidth() / 2);
++    flyingman_sprite.SetY((height - flyingman_image[0].GetHeight()) / 2);
++
++    place_text(question, center_x, height, 4);
++    place_text(answer, center_x, height, 2);
++    place_text(prompt, center_x, height, 4);
++
++    if (bullets != NULL) {
++        width = bullet.image.GetWidth();
++        left = center_x - bullets.count * width / 2;
++        for (index = 0; index < bullets.count; index++) {
++            bullets[index].sprite.SetX(left + index * width);
++            bullets[index].sprite.SetY(height - 2 * bullet.image.GetHeight());
++        }
++    }
++
++    if (message != NULL)
++        message.sprite.SetPosition(center_x - message.image.GetWidth() / 2, message.image.GetHeight());
++}
++
++update_layout();
++Plymouth.SetDisplayHotplugFunction(update_layout);
+ 
+ progress = 0;
+@@ -57,11 +80,8 @@
+     question.image = Image.Text(prompt, 1, 1, 1);
+     question.sprite = Sprite(question.image);
+-    question.sprite.SetX(screen.half.w - question.image.GetWidth() / 2);
+-    question.sprite.SetY(screen.h - 4 * question.image.GetHeight());
+ 
+     answer.image = Image.Text(entry, 1, 1, 1);
+     answer.sprite = Sprite(answer.image);
+-    answer.sprite.SetX(screen.half.w - answer.image.GetWidth() / 2);
+-    answer.sprite.SetY(screen.h - 2 * answer.image.GetHeight());
++    update_layout();
+ }
+ Plymouth.SetDisplayQuestionFunction(DisplayQuestionCallback);
+@@ -70,19 +90,15 @@
+ fun DisplayPasswordCallback(nil, bulletCount) {
+     state.status = "pause";
+-    totalWidth = bulletCount * bullet.image.GetWidth();
+-    startPos = screen.half.w - totalWidth / 2;
+ 
+     prompt.image = Image.Text("Enter Password", 1, 1, 1);
+     prompt.sprite = Sprite(prompt.image);
+-    prompt.sprite.SetX(screen.half.w - prompt.image.GetWidth() / 2);
+-    prompt.sprite.SetY(screen.h - 4 * prompt.image.GetHeight());
+ 
+     // Clear all bullets (user might hit backspace)
+     bullets = null;
++    bullets.count = bulletCount;
+     for (i = 0; i < bulletCount; i++) {
+         bullets[i].sprite = Sprite(bullet.image);
+-        bullets[i].sprite.SetX(startPos + i * bullet.image.GetWidth());
+-        bullets[i].sprite.SetY(screen.h - 2 * bullet.image.GetHeight());
+     }
++    update_layout();
+ }
+ Plymouth.SetDisplayPasswordFunction(DisplayPasswordCallback);
+@@ -103,5 +119,5 @@
+     message.image = Image.Text(text, 1, 1, 1);
+     message.sprite = Sprite(message.image);
+-    message.sprite.SetPosition(screen.half.w - message.image.GetWidth() / 2, message.image.GetHeight());
++    update_layout();
+ }
+ Plymouth.SetMessageFunction(MessageCallback);

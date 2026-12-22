@@ -1,4 +1,4 @@
-{ nixos-raspberrypi, ... }:
+{ lib, pkgs, nixos-raspberrypi, ... }:
 
 {
   boot = {
@@ -14,8 +14,17 @@
       };
     };
 
-    # TBD
-    plymouth.theme = "spinner";
+    # Patched theme so it's centerd
+    plymouth = {
+      theme = "colorful_sliced";
+      themePackages = lib.mkForce [
+        ((pkgs.adi1090x-plymouth-themes.override {
+          selected_themes = [ "colorful_sliced" ];
+        }).overrideAttrs (old: {
+          patches = (old.patches or []) ++ [ ../../patches/hkk-pi/plymouth/colorful_sliced.patch ];
+        }))
+      ];
+    };
 
     kernelParams = [
       "plymouth.ignore-serial-consoles"
