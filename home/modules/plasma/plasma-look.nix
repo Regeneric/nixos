@@ -7,9 +7,11 @@
 
   programs.plasma = {
     workspace = {
-      theme       = lib.mkDefault "breeze-dark";
-      colorScheme = lib.mkDefault "BreezeDark";
-      iconTheme   = lib.mkDefault "breeze-dark";
+      theme             = lib.mkDefault "breeze-dark";
+      colorScheme       = lib.mkDefault "BreezeDark";
+      iconTheme         = lib.mkDefault "breeze-dark";
+      wallpaper         = lib.mkDefault ../../../assets/wallpapers/akira1.png;
+      wallpaperFillMode = lib.mkDefault "preserveAspectCrop";
 
       cursor = {
         theme = lib.mkDefault "Breeze_Snow";
