@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ nixos-raspberrypi, ... }:
 
 {
   boot = {
@@ -19,6 +19,7 @@
       "cfg80211.ieee80211_regdom=PL"
     ];
 
-    kernelPackages = pkgs.linuxPackages_rpi5;
+    # kernelPackages = pkgs.linuxPackages_rpi5;
+    kernelPackages = nixos-raspberrypi.legacyPackages.aarch64-linux.linuxPackages_rpi5;
   };
 }
