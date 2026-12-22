@@ -10,7 +10,10 @@
       theme             = lib.mkDefault "breeze-dark";
       colorScheme       = lib.mkDefault "BreezeDark";
       iconTheme         = lib.mkDefault "breeze-dark";
-      wallpaper         = lib.mkDefault ../../../assets/wallpapers/akira1.png;
+
+      wallpaper         = lib.mkDefault [
+        ../../../assets/wallpapers/akira1.png
+      ];
       wallpaperFillMode = lib.mkDefault "preserveAspectCrop";
 
       cursor = {
