@@ -7,12 +7,13 @@
 
   programs.plasma = {
     workspace = {
-      theme             = lib.mkDefault "breeze-dark";
-      colorScheme       = lib.mkDefault "BreezeDark";
-      iconTheme         = lib.mkDefault "breeze-dark";
+      theme              = lib.mkDefault "breeze-dark";
+      colorScheme        = lib.mkDefault "BreezeDark";
+      iconTheme          = lib.mkDefault "breeze-dark";
+      splashScreen.theme = lib.mkDefault "com.github.vinceliuice.WhiteSur-dark";
 
       wallpaper         = lib.mkDefault [
-        ../../../assets/wallpapers/akira1.png
+        "${../../../assets/wallpapers/akira1.png}"
       ];
       wallpaperFillMode = lib.mkDefault "preserveAspectCrop";
 

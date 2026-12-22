@@ -8,7 +8,7 @@
       passwordRequired = lib.mkDefault true;
 
       appearance = {
-        wallpaper = lib.mkDefault ../../../assets/wallpapers/akira1.png;
+        wallpaper = lib.mkDefault "${../../../assets/wallpapers/akira1.png}";
       };
     };
   };
