@@ -15,10 +15,12 @@ in
 {
   services.fstrim.enable = true;
 
-  systemd.tmpfiles.rules = [
-    "z /home/hkk/.cache 0700 hkk users -"
+  fileSystems."/home/hkk/.cache".options = [
+    "X-mount.owner=hkk"
+    "X-mount.group=users"
+    "X-mount.mode=0700"
   ];
-
+  
   disko.devices.disk.virtual = {
     type   = "disk";
     device = "/dev/vda";

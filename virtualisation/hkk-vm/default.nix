@@ -1,6 +1,10 @@
 { nixvirt, pkgs, self, ... }:
 
 {
+  imports = [
+    ./network.nix
+  ];
+
   sops.secrets."vm/hkk-vm/age.key" = {
     sopsFile = ./age.enc;
     format   = "binary";
@@ -118,9 +122,10 @@
             ];
 
             interface = {
-              type        = "user";
-              model.type  = "virtio";
-              mac.address = "52:54:00:00:00:01";
+              type           = "network";
+              source.network = "hkk-vm";
+              model.type     = "virtio";
+              mac.address    = "52:54:00:00:00:01";
             };
 
             graphics = {
