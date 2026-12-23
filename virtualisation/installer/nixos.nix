@@ -21,7 +21,8 @@ with (self.inputs.nixpkgs.lib.nixosSystem {
       ];
 
       systemd.services = {
-        "getty@tty1".enable = false;
+        "getty@tty1".enable  = false;
+        "autovt@tty1".enable = false;
 
         hkk-install = {
           description = "Install ${host} on the virtual disk";
