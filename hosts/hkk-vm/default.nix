@@ -21,6 +21,7 @@
 
   networking.hostName                 = "hkk-vm";
   boot.initrd.systemd.emergencyAccess = false;
+  hkk.desktop.environment             = "plasma";    # TBC
   
   home-manager = {
     useGlobalPkgs   = true;

@@ -28,6 +28,7 @@
 
   networking.hostName                 = "hkk-pc";
   boot.initrd.systemd.emergencyAccess = false; 
+  hkk.desktop.environment             = "plasma";
 
   home-manager = {
     useGlobalPkgs   = true;

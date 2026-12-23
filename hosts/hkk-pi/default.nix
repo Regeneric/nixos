@@ -19,7 +19,8 @@
   ];
 
   networking.hostName                 = "hkk-pi";
-  boot.initrd.systemd.emergencyAccess = false; 
+  boot.initrd.systemd.emergencyAccess = false;
+  hkk.desktop.environment             = "plasma";    # TBC
 
   home-manager = {
     useGlobalPkgs   = true;
