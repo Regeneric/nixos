@@ -96,15 +96,26 @@
               }
             ];
 
-            filesystem = {
-              type        = "mount";
-              accessmode  = "passthrough";
-              driver.type = "virtiofs";
-              binary.path = "${pkgs.virtiofsd}/bin/virtiofsd";
-              source.dir  = "/run/secrets/vm/hkk-vm";
-              target.dir  = "age.key";
-              readonly    = {};
-            };
+            filesystem = [
+              {
+                type        = "mount";
+                accessmode  = "passthrough";
+                driver.type = "virtiofs";
+                binary.path = "${pkgs.virtiofsd}/bin/virtiofsd";
+                source.dir  = "/run/secrets/vm/hkk-vm";
+                target.dir  = "age.key";
+                readonly    = {};
+              }
+              {
+                type        = "mount";
+                accessmode  = "passthrough";
+                driver.type = "virtiofs";
+                binary.path = "${pkgs.virtiofsd}/bin/virtiofsd";
+                source.dir  = "${self.packages.x86_64-linux.hkk-install.vmSource}";
+                target.dir  = "hkk-source";
+                readonly    = {};
+              }
+            ];
 
             interface = {
               type        = "user";

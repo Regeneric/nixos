@@ -18,6 +18,12 @@ with (self.inputs.nixpkgs.lib.nixosSystem {
           type    = "virtiofs";
           options = "ro,nodev,nosuid,noexec";
         }
+        {
+          what    = "hkk-source";
+          where   = "/run/hkk-source";
+          type    = "virtiofs";
+          options = "ro,nodev,nosuid,noexec";
+        }
       ];
 
       systemd.services = {
@@ -32,7 +38,7 @@ with (self.inputs.nixpkgs.lib.nixosSystem {
           after       = [ "dev-vda.device" "network-online.target" ];
           path        = [ pkgs.util-linux ];
 
-          unitConfig.RequiresMountsFor = "/run/host-secrets";
+          unitConfig.RequiresMountsFor = "/run/host-secrets /run/hkk-source";
 
           serviceConfig = {
             Type           = "simple";
@@ -57,7 +63,7 @@ with (self.inputs.nixpkgs.lib.nixosSystem {
               exit 1
             fi
 
-            exec ${lib.getExe self.packages.${platform}.hkk-install} ${lib.escapeShellArg host} --auto-install
+            exec ${lib.getExe self.packages.${platform}.hkk-install.vm} ${lib.escapeShellArg host} --auto-install
           '';
         };
       };
