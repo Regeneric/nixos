@@ -38,3 +38,10 @@ creation_rules:
       - age:
           - *admin
           - *hkk-pi
+
+  - path_regex: ^virtualisation/[^/]+/(age|luks/[a-zA-Z0-9_.-]+)\.enc$
+    key_groups:
+      - age:
+          - *admin
+          - *hkk-pc
+          - *hkk-tp

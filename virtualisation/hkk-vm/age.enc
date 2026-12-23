@@ -1,0 +1,22 @@
+{
+	"data": "ENC[AES256_GCM,data:N7ai8uImKAoqUyVwQGK1wburD6hW9AoqUEVjiGtPs/O8FbTxS57XiFHNlYCNpFEIDCe4bFeFbPMQNbbUrEc6+5cYn0n2ixPCUKjI+iR6W26DEsYOP5WjcMKfYxDGEwc86GzzKDn/Sx/qpfQHX9/JzZUN2XGRR80RywBEiW4wonl+vGvCHcYlqO8MbXtCng/gGG7nyb6rilFzFXwe/Icgrw6x7NgQcHGn6KQ9VFEn8ZKzg9YGbv5dK62ipJjx,iv:uv7yS9mhjzfIWD2qKN5RgUQ8KrvOu6ZEMx3hyE4VklU=,tag:Jws2XRLdsFeI7SIlI20Sqg==,type:str]",
+	"sops": {
+		"age": [
+			{
+				"enc": "-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBabTJFc1dQbytKSXI1NnpQ\nV1Q3QmQvRm1iM2dSZjhyeGgwRkpwbWN0aUFNCjRxKy9sbFVhUnd4UE05VmJIWVRW\nYWh0UWtkR2V6QSs5by9MZmZVUy9pT0kKLS0tIExabVRHNktNNzJKUkpEOGhPNDFO\nTTNXUGg5akc5Lys2bGNvb1FQclBUMGsKfhZavVcQMmx04Ett87GDMQoiWQW+2ALz\njRXc5odW7LXqlRKQPDhPAk2vpzsO1bTTBJ9hfe/6ffwIBma1T9asNA==\n-----END AGE ENCRYPTED FILE-----\n",
+				"recipient": "age1rjr76tzf9aqns26ca5g95vxftdzh6v2u2utwv8e7n3zptgm7xa5spr068l"
+			},
+			{
+				"enc": "-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA4UmZXdnZibnRGazIyZjJo\nMGhycEsvdG05dE1INzArZGE3aFNGYlY1elFVCjl5QWwvSVV2cEVKdjlQZVo5c2hm\neGtITlI2Wmh1VmRGZVhveTZObzNmSzgKLS0tIFBwRDNCQkdJaDRNK1Y1K2ZCQXha\nWWViMU9nNUphaEJDNUZKN2U3TjZqREEK3Lkmmu+b61mB30nKhnKXiGDZVTCsJG1Z\ndQve3scytIVARv+/yEMrb39OUGeB3VZ0Ps+KeBmnxUhcTsKq3Q0sLA==\n-----END AGE ENCRYPTED FILE-----\n",
+				"recipient": "age1g4vqn8d0ak78m98kjety7afe8vltkj60aun3gj4qj2879fnyru7qjaer9y"
+			},
+			{
+				"enc": "-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB3TkdOUkkxeFZMeVpITVh6\nbXdWTGh1bjZmdncxU0YxVFR5R3ZneUZRR3prCkVPeUtTV1drSU9nZnFRVk5xdTVZ\nQ0M5b0RIZDdoUlNReTIya2Q1SXhzODgKLS0tIC8zbFVIcTE3cCtldXgwaUVRK2ha\nUWt3UDhMdndUUHBaMG1oZ3paUGEvRGsKBAmBj/3pID/seIeLJmR7SXoniOk/JzpI\nffl4a8z7/6Ij0JSsDHPZOVZBgZi+JvYLlXeK0nf2aunqFbpnk2mPiQ==\n-----END AGE ENCRYPTED FILE-----\n",
+				"recipient": "age1yns49gkkhx8st47rj83pryut5u9ltjja0rp7rthrmtyhp92g9cuslkkuex"
+			}
+		],
+		"lastmodified": "2026-12-23T02:44:35Z",
+		"mac": "ENC[AES256_GCM,data:o6tj0jj8b/ygO2JnxOKqnYo998L4kkWwDBtPrejAkGbrAyjGWkQ5wSMmVo4e0QfeArEIhr+PBCvvHPTHm33HQwo0+FEEtaG0IAxvIBXPB4uG+3Kdj7Lu6EqkPsroBpdKqXA8zar4xMwsAH4y2DGepSKEQrYdzpeJclXc6sLQwAw=,iv:fMsg0WtW+KgREa+hGUV4zkQAMRNQtbq1t3dhOcZav3k=,tag:IkcLHBfM0z1NzGWH4CbMHw==,type:str]",
+		"version": "3.13.3"
+	}
+}

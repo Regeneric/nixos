@@ -5,9 +5,9 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     nixos-raspberrypi.url = "github:nvmd/nixos-raspberrypi/develop";
-    # nixos-raspberrypi.url = "github:nvmd/nixos-raspberrypi/1557a96ef107df7bf3ebd088eaeb32f8ca1430e6";
-    # nixos-raspberrypi.inputs.nixpkgs.follows = "nixpkgs";
-    # nixos-raspberrypi.inputs.nixpkgs.url = "https://releases.nixos.org/nixos/26.11/nixos-26.11.2320.ff8c1669a92f/nixexprs.tar.zst";
+
+    nixvirt.url = "github:AshleyYakeley/NixVirt/v0.6.0";
+    nixvirt.inputs.nixpkgs.follows = "nixpkgs";
 
     home-manager.url = "github:nix-community/home-manager/master";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
@@ -36,6 +36,7 @@
     self,
     nixpkgs,
     nixos-raspberrypi,
+    nixvirt,
     home-manager,
     disko,
     sops-nix,
@@ -57,7 +58,10 @@
     };
 
     mkHost = name: nixpkgs.lib.nixosSystem {
-      specialArgs = nixpkgs.lib.optionalAttrs (name == "hkk-pc") {
+      specialArgs = {
+          inherit self nixvirt;
+        } 
+        // nixpkgs.lib.optionalAttrs (name == "hkk-pc") {
           hkkRescueConfig = self.nixosConfigurations.hkk-rescue.config;
         }
         // nixpkgs.lib.optionalAttrs (name == "hkk-pi") {

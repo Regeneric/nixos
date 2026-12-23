@@ -1,4 +1,4 @@
-{ systems ? import ./systems.nix }:
+{ systems ? import ./systems.nix, luksFiles ? "" }:
 
 # Only the selected host is evaluated. Keep the system derivation out of the
 # live store while ensuring the complete initial configuration evaluates.
@@ -11,6 +11,24 @@ let
       disks = lib.attrValues config.disko.devices.disk;
       parts = lib.concatMap (disk: lib.attrValues disk.content.partitions) disks;
       luks = builtins.filter (part: part.content.type == "luks") parts;
+      # Only Disko needs the runtime paths. Keep the installed configuration
+      # and its interactive LUKS settings unchanged.
+      paths = if luksFiles == "" then [] else lib.splitString " " luksFiles;
+      passwords = lib.listToAttrs (map (path: lib.nameValuePair (builtins.baseNameOf path) path) paths);
+      withPassword = _: part: part.content.type == "luks" && passwords ? ${part.content.name};
+      installer = if paths == [] then systems.${host} else
+        systems.${host}.extendModules {
+          modules = [{
+            disko.devices.disk = lib.mapAttrs (_: disk: {
+              content.partitions = lib.mapAttrs (_: part: {
+                content = {
+                  askPassword = lib.mkForce false;
+                  passwordFile = passwords.${part.content.name};
+                };
+              }) (lib.filterAttrs withPassword disk.content.partitions);
+            }) config.disko.devices.disk;
+          }];
+        };
       secrets = lib.unique (map (s: s.sopsFile) (lib.attrValues config.sops.secrets));
       boot = config.boot.lanzaboote;
       pi = system == "aarch64-linux";
@@ -24,6 +42,10 @@ let
       piLoader = config.boot.loader.raspberry-pi;
       pc = host == "hkk-pc";
     in
+    assert lib.assertMsg (lib.all (path:
+      builtins.match "/run/hkk-install\\.[[:alnum:]]+/luks/[[:alnum:]_.-]+" path != null &&
+      lib.elem (builtins.baseNameOf path) (map (p: p.content.name) luks)
+    ) paths) "hkk-install: invalid LUKS password path or unknown mapper for ${host}";
     assert lib.assertMsg (
       config.networking.hostName == host && pkgs.stdenv.hostPlatform.system == system &&
       config.disko.rootMountPoint == "/mnt" && lib.all validDisk disks &&
@@ -53,7 +75,7 @@ let
         encrypted = map (p: { inherit (p) uuid; inherit (p.content) name; }) luks;
         bootDevice = bootFs.device;
         agePath = config.sops.age.keyFile;
-        disko = "${config.system.build.destroyFormatMount}/bin/disko-destroy-format-mount";
+        disko = "${installer.config.system.build.destroyFormatMount}/bin/disko-destroy-format-mount";
       } // lib.optionalAttrs (!pi) {
         pki = toString boot.pkiBundle;
         sbctlConfig = config.environment.etc."sbctl/sbctl.conf".source;

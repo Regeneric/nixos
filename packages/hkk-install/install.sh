@@ -3,13 +3,16 @@ die() {
   exit 1
 }
 
-usage="Usage: hkk-install HOST [--dry-run]
+usage="Usage: hkk-install HOST [--dry-run | --auto-install]
+  --dry-run       Run preflight checks without changing disks.
+  --auto-install  Erase the selected disks without the ERASE prompt.
+LUKS: use /run/host-secrets/luks/<mapper> when present, otherwise prompt.
 Targets for $platform: ${hosts[*]}"
 case ${1:-} in
   -h|--help) echo "$usage"; exit 0 ;;
   "") die "$usage" ;;
 esac
-[[ $# == 1 || ( $# == 2 && $2 == --dry-run ) ]] || die "$usage"
+[[ $# == 1 || ( $# == 2 && ( $2 == --dry-run || $2 == --auto-install ) ) ]] || die "$usage"
 host=$1
 [[ " ${hosts[*]} " == *" $host "* && $host =~ ^hkk-[a-z]+$ ]] ||
   die "Unsupported target '$host'. $usage"
@@ -71,9 +74,29 @@ changes=$(repo_git status --porcelain --untracked-files=all --ignored)
 [[ -z $changes ]] || die 'Flake files differ from the selected commit. Commit local changes before running the installer.'
 printf 'Verified master at %s. Upstream: origin/master.\n' "$commit"
 
+# Snapshot passphrases outside the checkout before the share can disappear.
+# Disko reads one line via echo -n, which also interprets option-only strings.
+luks_dir=/run/host-secrets/luks
+luks_files=()
+if [[ -e $luks_dir || -L $luks_dir ]]; then
+  [[ -d $luks_dir && -r $luks_dir && -x $luks_dir ]] || die 'Cannot read LUKS password directory.'
+  mkdir -m 0700 "$work/luks"
+  shopt -s nullglob
+  for file in "$luks_dir"/*; do
+    name=${file##*/}
+    [[ $name =~ ^[[:alnum:]_.-]+$ && -f $file && ! -L $file && -r $file ]] ||
+      die "Invalid LUKS password file: $file"
+    install -m 0400 -- "$file" "$work/luks/$name"
+    jq -Rse 'test("\\A[^\\x00\\r\\n]+\\n?\\z") and (test("\\A-[neE]+\\n?\\z") | not)' \
+      "$work/luks/$name" >/dev/null || die "Invalid LUKS passphrase for $name."
+    luks_files+=("$work/luks/$name")
+  done
+  shopt -u nullglob
+fi
+
 # Realise only the selected host's Disko script and public installation data.
 plan=$(nix --extra-experimental-features 'nix-command flakes' build --impure --out-link "$work/plan" \
-  --print-out-paths --file "$repo/packages/hkk-install/plan.nix" "$host")
+  --print-out-paths --file "$repo/packages/hkk-install/plan.nix" --argstr luksFiles "${luks_files[*]}" "$host")
 jq -e --arg host "$host" --arg system "$platform" '
   .host == $host and .system == $system and
   (.disks | length > 0) and (.encrypted | length > 0) and (.secrets | length > 0)
@@ -132,20 +155,30 @@ check_disks() {
 }
 
 printf 'Fresh installation of %s. Disks selected for erasure:\n' "$host"
+
 check_disks
-echo 'Disko password prompts (PARTUUID and LUKS name):'
+echo 'Disko passphrases (PARTUUID, LUKS name, source):'
+
 for i in "${!mappers[@]}"; do
-  printf '  %s  %s\n' "${part_ids[$i]}" "${mappers[$i]}"
+  method='prompt'
+  if [[ -f $work/luks/${mappers[$i]} ]]; then method='file'; fi
+  printf '  %s  %s  %s\n' "${part_ids[$i]}" "${mappers[$i]}" "$method"
 done
-read -r -p "Path to the $host age key on removable media: " key
+
+if [[ -f /run/host-secrets/age.key ]]; then
+  key=/run/host-secrets/age.key
+else
+  read -r -p "Path to the $host age key on removable media: " key
+fi
+
 [[ -f $key && -s $key ]] || die 'Missing age identity.'
+
 install -m 0400 -- "$key" "$work/age.key"
 recipient=$(age-keygen -y "$work/age.key")
-grep -Eq "^[[:space:]]*-[[:space:]]+&${host}[[:space:]]+${recipient}[[:space:]]*$" "$source/.sops.yaml" ||
-  die "This is not the age identity of $host."
+grep -Eq "^[[:space:]]*-[[:space:]]+&${host}[[:space:]]+${recipient}[[:space:]]*$" "$source/.sops.yaml" || die "This is not the age identity of $host."
+
 for file in "${secrets[@]}"; do
-  env -i HOME="$work" PATH="$PATH" SOPS_AGE_KEY_FILE="$work/age.key" \
-    sops decrypt "$file" >/dev/null || die "Cannot decrypt $file."
+  env -i HOME="$work" PATH="$PATH" SOPS_AGE_KEY_FILE="$work/age.key" sops decrypt "$file" >/dev/null || die "Cannot decrypt $file."
 done
 echo 'Age identity and SOPS files verified.'
 
@@ -157,10 +190,15 @@ fi
 if [[ $platform == x86_64-linux ]]; then
   echo 'New Secure Boot keys will be generated. UEFI enrollment is manual.'
 fi
-read -r -p "Type ERASE $host to permanently erase the listed disks (${#disks[@]}): " answer
-[[ $answer == "ERASE $host" ]] || die 'Cancelled.'
+if [[ ${2:-} == --auto-install ]]; then
+  echo 'Automatic installation: erasing the listed disks without confirmation.'
+else
+  read -r -p "Type ERASE $host to permanently erase the listed disks (${#disks[@]}): " answer
+  [[ $answer == "ERASE $host" ]] || die 'Cancelled.'
+fi
 check_disks >/dev/null
 bash -e "$disko" --yes-wipe-all-disks
+if (( ${#luks_files[@]} )); then rm -- "${luks_files[@]}"; fi
 
 for mount in /mnt /mnt/nix; do
   findmnt -rn -M "$mount" -S "$root" -t btrfs >/dev/null || die "Unexpected filesystem at $mount."

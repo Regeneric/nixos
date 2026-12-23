@@ -21,6 +21,7 @@
     ./swap.nix
     ./udev.nix
     ./udisks.nix
+    ./virtualisation.nix
 
     ../../modules
   ];

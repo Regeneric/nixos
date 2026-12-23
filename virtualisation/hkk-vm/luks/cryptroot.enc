@@ -1,0 +1,22 @@
+{
+	"data": "ENC[AES256_GCM,data:udKc,iv:5VUAQOu7PkIXDnaWzKcFRdVqo+cl56AVlQi3jkk9Sk0=,tag:4dHYsY+EM9gx8Y9wnlenfA==,type:str]",
+	"sops": {
+		"age": [
+			{
+				"enc": "-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBZVFdZOXk0RTZmM2NMQ01U\ndEJkS21uMEs5dUtGRThkektOdUZ4WHNQZlhjCnpIR1N6ZFAzSGpiSklmYmg0RDZD\nT200M243SHRUQklTZkFrSCtBbE43Y28KLS0tIEgwYnlIdEJIOGg4RTh0eTZ1N0sv\nZEVMdElRREtISldzUE1leWdmOXluZ00KIRMpaKtbGsYkkPXw0jgRp4ly90SalOBx\nUwUNQpIPBHcHUlUsUY2Ir39GV/0E749rmTD2V74P9LvmUGvXaoE0pQ==\n-----END AGE ENCRYPTED FILE-----\n",
+				"recipient": "age1rjr76tzf9aqns26ca5g95vxftdzh6v2u2utwv8e7n3zptgm7xa5spr068l"
+			},
+			{
+				"enc": "-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBJNWdhQklVaGFZai8rNFpx\nRW5DTnhUNjBjTTU2VWZqdVJ5NUpzakd6U2hnCjhKZzZBRUhzYitjNXh6dDl4ZXBH\nbnl0bVFnZE1tejJnMyt2WFdzZGpEbDgKLS0tIG54cnkvd0Z4NFIrZnI1a3BBdGg3\nMHcvUDBubnd3Y1g0dkMzcldzRUNkWnMKjXgqDdDG5QH3BVAqwGsEfwc/C6LR9q+7\nP+WwEE9Z422KoZbyVy0bNWWVFt1QwvdbY5bb39jWBNoUvIRsGzuP/w==\n-----END AGE ENCRYPTED FILE-----\n",
+				"recipient": "age1g4vqn8d0ak78m98kjety7afe8vltkj60aun3gj4qj2879fnyru7qjaer9y"
+			},
+			{
+				"enc": "-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBvMGR5UFlEMDhYNnlkcG51\nMmZLQ1hmbVl2UFo4T0hNaFNia0orc3RRZWhBCmZuZ0JxM2lPeTBBcG5QRUlGYUlP\nSUx1L0FRSEZOYTdVSXZ3SzJnbHFhT00KLS0tIGhORUVaMTJtSHZ0QTFjbUMwRzR5\nTk1iUXVCMmVRek5yaWF1L051ZHg2d28KW3Y85ezqffR0ctBL6h6sfN3rgJTy1BSg\nxIQU3pc1zJlvBHEgVUXeLJqJiRrUz5dHFNWs5ehFJSSfC8Ev1BPXqQ==\n-----END AGE ENCRYPTED FILE-----\n",
+				"recipient": "age1yns49gkkhx8st47rj83pryut5u9ltjja0rp7rthrmtyhp92g9cuslkkuex"
+			}
+		],
+		"lastmodified": "2026-12-23T03:18:03Z",
+		"mac": "ENC[AES256_GCM,data:PgIohE/kpkx70cuNRGmhkttqa5wAnmYNxtHq5syQxkAD8cRAHPo5eW7MG3zB+2/Ht4iLelM4aozcSyMiIiAEH7jJqkyMrHjlv1wMh37rM/Lb7VmLlszyrpm/6n+KOKvibVlWJP3Wo4DlZ0ZH4G9hytdpg/Mr2MhcMHkb2dQ3Wj0=,iv:oiydhXrYGQPJFtC9cfhLj0GGIb3mqKyjWCeWZmMm6q0=,tag:3Ul3JIBNinz/JDJZyatq0g==,type:str]",
+		"version": "3.13.3"
+	}
+}

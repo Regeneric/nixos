@@ -9,7 +9,7 @@
       colorProfileSource = "sRGB";
       maxbpc             = "automatic";
       colorPowerTradeoff = "preferAccuracy";
-      vrrpolicy          = "always";
+      vrrpolicy          = "automatic";
       hdr                = "disable";
       wcg                = "enable";
     };

@@ -1,5 +1,9 @@
+{ nixvirt, ... }:
+
 {
   imports = [
+    nixvirt.nixosModules.default
+
     ./audio.nix
     ./bluetooth.nix
     ./boot.nix
@@ -19,6 +23,7 @@
     ./secure-boot.nix
     ./sops.nix
     ./users.nix
+    ./virtualisation.nix
 
     ./networking
     ./pam
