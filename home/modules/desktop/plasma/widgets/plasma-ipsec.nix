@@ -1,7 +1,7 @@
 { config, osConfig, lib, pkgs, ... }:
 
 let
-  applet = pkgs.callPackage ../../../../packages/plasma-ipsec {};
+  applet = pkgs.callPackage ../../../../../packages/plasma-ipsec {};
 in
 {
   config = lib.mkIf (

@@ -25,7 +25,7 @@ in
     };
   };
 
-  config = lib.mkIf config.programs.plasma.powerdevil.enable {
+  config = lib.mkIf (config.programs.plasma.enable && cfg.enable) {
     xdg.configFile."hkk/charge-full" = lib.mkIf cfg.fullCharge.enable {
       text = "enabled\n";
     };

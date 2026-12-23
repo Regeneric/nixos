@@ -1,8 +1,8 @@
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
-  home.packages = [
-    pkgs.whitesur-kde
+  home.packages = lib.optionals config.programs.plasma.enable [
+    # Packages to install if Plasma is enabled
   ];
 
   programs.plasma = {
@@ -13,7 +13,7 @@
       # splashScreen.theme = lib.mkDefault "com.github.vinceliuice.WhiteSur-dark";
 
       wallpaper         = lib.mkDefault [
-        "${../../../assets/wallpapers/akira1.png}"
+        "${../../../../assets/wallpapers/akira1.png}"
       ];
       wallpaperFillMode = lib.mkDefault "preserveAspectCrop";
 

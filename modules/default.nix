@@ -18,13 +18,13 @@
     ./nix.nix
     ./ntp.nix
     ./packages.nix
-    ./plasma.nix
     ./ramdisk.nix
     ./secure-boot.nix
     ./sops.nix
     ./users.nix
     ./virtualisation.nix
 
+    ./desktop
     ./networking
     ./pam
     ./plymouth

@@ -4,8 +4,8 @@
     ../modules/konsole.nix
     ../modules/xdg.nix
 
+    ../modules/desktop
     ../modules/dolphin
-    ../modules/plasma
   ];
 
   home.stateVersion = "26.11";
