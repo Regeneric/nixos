@@ -7,14 +7,11 @@ in
 {
   imports = [
     ./konsole.nix
+    ./foot.nix
   ];
 
   programs.konsole.enable = konsole;
-
-  programs.foot = {
-    enable  = terminal == "foot";
-    package = null;
-  };
+  programs.foot.enable    = terminal == "foot";
 
   # Plasma Manager only writes konsolerc when Plasma is enabled.
   xdg.configFile."konsolerc" = lib.mkIf (konsole && !config.programs.plasma.enable) {
