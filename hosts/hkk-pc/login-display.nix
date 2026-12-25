@@ -1,6 +1,8 @@
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
+  sddm = config.services.displayManager.sddm;
+
   # Restore the normal UI if the Acer is disconnected.
   showForm = ''
     {
@@ -39,6 +41,10 @@ let
   '';
 in
 {
-  services.displayManager.sddm.settings.Theme.ThemeDir  = "${ui}/sddm/themes";
-  home-manager.users.hkk.xdg.dataFile."${shell}".source = "${ui}/${shell}";
+  config = lib.mkIf config.services.desktopManager.plasma6.enable {
+    services.displayManager.sddm.settings.Theme.ThemeDir =
+      lib.mkIf (sddm.enable && sddm.theme == "breeze") "${ui}/sddm/themes";
+
+    home-manager.users.hkk.xdg.dataFile."${shell}".source = "${ui}/${shell}";
+  };
 }

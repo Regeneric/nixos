@@ -1,7 +1,13 @@
-{ config, lib, ... }: 
+{ config, lib, osConfig, pkgs, ... }:
 
 let
   home = config.home.homeDirectory;
+  dirs = config.xdg.userDirs;
+
+  fileManagers = {
+    dolphin = "org.kde.dolphin.desktop";
+    thunar  = "thunar.desktop";
+  };
 in
 {
   xdg = {
@@ -28,7 +34,7 @@ in
       enable = lib.mkDefault true;
 
       defaultApplications = {
-        "inode/directory" = lib.mkDefault [ "org.kde.dolphin.desktop" ];
+        "inode/directory" = lib.mkDefault [ fileManagers.${osConfig.hkk.desktop.fileManager} ];
       }
       // lib.optionalAttrs config.programs.brave.enable {
         "text/html"              = lib.mkDefault [ "brave-origin.desktop" ];
@@ -37,4 +43,22 @@ in
       };
     };
   };
+
+  home.activation.cleanupXdgUserDirectories = lib.mkIf dirs.enable (
+    lib.hm.dag.entryAfter [ "createXdgUserDirectories" ] ''
+      trashDirectory() {
+        local dir="$HOME/$1"
+        [[ -d "$dir" && ! -L "$dir" ]] || return 0
+        ${pkgs.util-linux}/bin/mountpoint -q "$dir" && return 0
+
+        run ${pkgs.glib.bin}/bin/gio trash -- "$dir"
+      }
+
+      ${lib.optionalString (dirs.desktop != "${home}/Desktop") "trashDirectory Desktop"}
+      ${lib.optionalString (dirs.music == null)                "trashDirectory Music"}
+      ${lib.optionalString (dirs.videos == null)               "trashDirectory Videos"}
+      ${lib.optionalString (dirs.templates == null)            "trashDirectory Templates"}
+      ${lib.optionalString (dirs.publicShare == null)          "trashDirectory Public"}
+    ''
+  );
 }

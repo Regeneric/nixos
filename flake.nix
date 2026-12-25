@@ -30,6 +30,12 @@
 
     vscode-extensions.url = "github:nix-community/nix-vscode-extensions";
     vscode-extensions.inputs.nixpkgs.follows = "nixpkgs";
+
+    caelestia-shell.url = "github:caelestia-dots/shell";
+    caelestia-shell.inputs.nixpkgs.follows = "nixpkgs";
+
+    qylock.url = "github:Darkkal44/qylock";
+    qylock.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs = {
@@ -43,7 +49,9 @@
     lanzaboote,
     plasma-manager,
     obsidian-extensions,
-    vscode-extensions
+    vscode-extensions,
+    caelestia-shell,
+    qylock
   }:
   let
     patchedLanzaboote = nixpkgs.legacyPackages.x86_64-linux.applyPatches {

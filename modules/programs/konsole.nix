@@ -1,6 +1,6 @@
 { config, lib, pkgs, ... }:
 
-let 
+let
   konsole = pkgs.kdePackages.konsole;
   konsoleWrap = pkgs.symlinkJoin {
     name  = "konsole-wrap";
@@ -16,8 +16,12 @@ let
   };
 in
 {
-  config = lib.mkIf config.services.desktopManager.plasma6.enable {
-    environment.plasma6.excludePackages = [ konsole ];
-    environment.systemPackages = [ konsoleWrap ];
+  options.hkk.desktop.terminal = lib.mkOption {
+    type = lib.types.enum [ "konsole" ];
+  };
+
+  config = {
+    environment.plasma6.excludePackages = lib.mkIf config.services.desktopManager.plasma6.enable [ konsole ];
+    environment.systemPackages = lib.mkIf (config.hkk.desktop.terminal == "konsole") [ konsoleWrap ];
   };
 }

@@ -106,8 +106,8 @@ in
     }
 
     (lib.mkIf (
-      config.services.desktopManager.plasma6.enable &&
-      config.services.displayManager.sddm.enable    &&
+      (config.services.desktopManager.plasma6.enable || config.programs.hyprland.enable) &&
+      config.services.displayManager.sddm.enable &&
       config.services.displayManager.autoLogin.enable
     ) {
       systemd.services.display-manager.serviceConfig.KeyringMode = "inherit";

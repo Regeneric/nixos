@@ -64,7 +64,7 @@ in
 
       wantedBy = [ "graphical-session.target" ];
       partOf   = [ "graphical-session.target" ];
-      after    = [ "plasma-workspace.target" ];
+      after    = [ "graphical-session-pre.target" ];
 
       path = [
         pkgs.libnotify
@@ -72,15 +72,19 @@ in
         config.systemd.package
       ];
 
+      script = ''
+        ${pkgs.glib.bin}/bin/gdbus wait --session org.freedesktop.Notifications
+        exec ${notify} ${./captive-portal.py} ${lib.escapeShellArg uri}
+      '';
+
       serviceConfig = {
-        ExecStart  = "${notify} ${./captive-portal.py} ${uri}";
         Restart    = "on-failure";
         RestartSec = 5;
       };
     };
 
     system.userActivationScripts.hkk-portal-notify = ''
-      if ${systemctl} --user is-active --quiet plasma-workspace.target; then
+      if ${systemctl} --user is-active --quiet graphical-session.target; then
         ${systemctl} --user --no-block restart hkk-portal-notify.service
       fi
     '';

@@ -12,8 +12,14 @@
       bind = [
         {
           _args = [
-            "SUPER + RETURN"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("konsole")'')
+            "SUPER + T"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("${osConfig.hkk.desktop.terminal}")'')
+          ];
+        }
+        {
+          _args = [
+            "SUPER + E"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("${osConfig.hkk.desktop.fileManager}")'')
           ];
         }
         {

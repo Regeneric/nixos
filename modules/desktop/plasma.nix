@@ -7,6 +7,11 @@
   };
 
   config = lib.mkIf (config.hkk.desktop.environment == "plasma") {
+    hkk.desktop = {
+      terminal    = lib.mkDefault "konsole";
+      fileManager = lib.mkDefault "dolphin";
+    };
+
     services.desktopManager.plasma6 = {
       enable               = true;
       enableQt5Integration = lib.mkDefault true;

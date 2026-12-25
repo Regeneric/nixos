@@ -55,7 +55,7 @@ in
     };
   }) urls;
 
-  config.systemd.user.services.dolphin-places = {
+  config.systemd.user.services.dolphin-places = lib.mkIf (osConfig.hkk.desktop.fileManager == "dolphin") {
     Unit = {
       Description = "Apply KDE Places";
       Before = [ "graphical-session-pre.target" ];

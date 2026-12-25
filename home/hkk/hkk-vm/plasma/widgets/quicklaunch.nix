@@ -1,0 +1,3 @@
+{
+  hkk.plasma.quicklaunch.extraUrls = [];
+}

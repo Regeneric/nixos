@@ -1,69 +1,28 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, osConfig, ... }:
 
 let
-  cfg   = config.hkk.dolphin.trash;
-  trash = "${config.xdg.dataHome}/Trash";
-  group = lib.escape [ "/" ] trash;
-  exec  = lib.hm.strings.escapeSystemdExecArgs;
+  cfg    = config.hkk.trash;
+  trash  = "${config.xdg.dataHome}/Trash";
+  group  = lib.escape [ "/" ] trash;
+  plasma = config.programs.plasma.enable;
+
+  settings = {
+    UseTimeLimit       = true;
+    Days               = cfg.retentionDays;
+    UseSizeLimit       = true;
+    Percent            = cfg.maxSizePercent;
+    LimitReachedAction = 1;
+  };
 in
 {
-  options.hkk.dolphin.trash = {
-    enable = lib.mkOption {
-      type        = lib.types.bool;
-      default     = true;
-      description = "Manage KDE trash settings and automatic cleanup.";
-    };
+  config = lib.mkIf (cfg.enable && osConfig.hkk.desktop.fileManager == "dolphin") {
+    programs.plasma.configFile."ktrashrc".${group} = lib.mkIf plasma (
+      lib.mapAttrs (_: lib.mkDefault) settings
+    );
 
-    retentionDays = lib.mkOption {
-      type        = lib.types.ints.positive;
-      default     = 30;
-      description = "Maximum trash retention days.";
-    };
-
-    maxSizePercent = lib.mkOption {
-      type        = lib.types.ints.between 1 100;
-      default     = 2;
-      description = "Maximum trash size as a percentage of filesystem capacity.";
-    };
-  };
-
-  config = lib.mkIf cfg.enable {
-    programs.plasma.configFile."ktrashrc".${group} = {
-      UseTimeLimit       = lib.mkDefault true;
-      Days               = lib.mkDefault cfg.retentionDays;
-      UseSizeLimit       = lib.mkDefault true;
-      Percent            = lib.mkDefault cfg.maxSizePercent;
-      LimitReachedAction = 1;
-    };
-
-    systemd.user.services.hkk-trash-cleanup = {
-      Unit = {
-        Description              = "Remove expired items from the trash";
-        ConditionPathIsDirectory = "${trash}/info";
-      };
-
-      Service = {
-        Type = "oneshot";
-
-        ExecStart = exec [
-          "${pkgs.trash-cli}/bin/trash-empty"
-          "--trash-dir"
-          trash
-          "-f"
-          (toString cfg.retentionDays)
-        ];
-      };
-    };
-
-    systemd.user.timers.hkk-trash-cleanup = {
-      Unit.Description = "Daily trash cleanup";
-
-      Timer = {
-        OnCalendar = "daily";
-        Persistent = true;
-      };
-
-      Install.WantedBy = [ "timers.target" ];
+    xdg.configFile."ktrashrc" = lib.mkIf (!plasma) {
+      force = true;
+      text = lib.generators.toINI {} { ${trash} = settings; };
     };
   };
 }
