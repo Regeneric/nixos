@@ -1,19 +1,14 @@
-{ config, lib, ... }:
+{ config, lib, options, pkgs, ... }:
 
 let
   hypr = config.wayland.windowManager.hyprland;
 in
 {
   config = lib.mkIf hypr.enable {
-    services.xwayclip.enable = false;
+    services.xwayclip.enable = lib.mkDefault true;
 
-    wayland.windowManager.hyprland.settings.on = [
-      {
-        _args = [
-          "hyprland.start"
-          (lib.generators.mkLuaInline ''function() hl.exec_cmd("spice-vdagent") end'')
-        ];
-      }
-    ];
+    wayland.windowManager.hyprland.systemd.extraCommands =
+      options.wayland.windowManager.hyprland.systemd.extraCommands.default
+      ++ [ "${pkgs.spice-vdagent}/bin/spice-vdagent" ];
   };
 }
