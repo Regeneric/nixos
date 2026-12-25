@@ -91,6 +91,7 @@
 
           home-manager.sharedModules = [
             plasma-manager.homeModules.plasma-manager
+            caelestia-shell.homeManagerModules.default
           ];
         }
       ];

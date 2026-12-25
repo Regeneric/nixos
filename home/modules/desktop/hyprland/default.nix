@@ -1,6 +1,10 @@
 { lib, osConfig, ... }:
 
 {
+  imports = [
+    ./caelestia
+  ];
+
   wayland.windowManager.hyprland = {
     enable        = lib.mkDefault osConfig.programs.hyprland.enable;
     package       = null;
