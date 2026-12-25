@@ -493,7 +493,8 @@
         "plasma-manager": "plasma-manager",
         "qylock": "qylock",
         "sops-nix": "sops-nix",
-        "vscode-extensions": "vscode-extensions"
+        "vscode-extensions": "vscode-extensions",
+        "xwayclip": "xwayclip"
       }
     },
     "rust-overlay": {
@@ -590,6 +591,26 @@
       "original": {
         "owner": "nix-community",
         "repo": "nix-vscode-extensions",
+        "type": "github"
+      }
+    },
+    "xwayclip": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797920998,
+        "narHash": "sha256-f0GV1Fl2P/ZjxDIWRbzW03aE4k+2jDuntLkcHi6dQWA=",
+        "owner": "so1ve",
+        "repo": "xwayclip",
+        "rev": "865ddba9b46a102dca8715964e46551f23fbb80e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "so1ve",
+        "repo": "xwayclip",
         "type": "github"
       }
     }

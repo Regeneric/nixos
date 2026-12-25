@@ -2,6 +2,7 @@
   imports = [
     ../base.nix
 
+    ./spice.nix
     ./plasma/widgets/quicklaunch.nix
 
     ./display

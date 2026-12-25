@@ -39,6 +39,10 @@
 
     qylock.url = "github:Darkkal44/qylock";
     qylock.inputs.nixpkgs.follows = "nixpkgs";
+
+    # Mostly for VMs
+    xwayclip.url = "github:so1ve/xwayclip";
+    xwayclip.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs = {
@@ -54,7 +58,8 @@
     obsidian-extensions,
     vscode-extensions,
     caelestia-shell,
-    qylock
+    qylock,
+    xwayclip
   }:
   let
     patchedLanzaboote = nixpkgs.legacyPackages.x86_64-linux.applyPatches {
@@ -94,6 +99,8 @@
 
           home-manager.sharedModules = [
             plasma-manager.homeModules.plasma-manager
+            
+            xwayclip.homeManagerModules.default
             caelestia-shell.homeManagerModules.default
           ];
         }
