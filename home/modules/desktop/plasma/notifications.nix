@@ -22,8 +22,8 @@ in
     };
 
     "networkmanagement.notifyrc" = lib.mkIf portalEnabled {
-      "Event/CaptivePortal".Action       = lib.mkDefault "None";
-      "Event/LimitedConnectivity".Action = lib.mkDefault "None";
+      "Event\\/CaptivePortal".Action       = lib.mkDefault "None";
+      "Event\\/LimitedConnectivity".Action = lib.mkDefault "None";
     };
   };
 }

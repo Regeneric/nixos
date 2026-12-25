@@ -4,6 +4,8 @@
 
     ./plasma/widgets/quicklaunch.nix
 
+    ./display
+
     ../../modules/shell
   ];
 }

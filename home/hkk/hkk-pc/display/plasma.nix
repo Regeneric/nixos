@@ -1,5 +1,7 @@
+{ config, lib, ... }:
+
 {
-  programs.plasma.display.outputs = {
+  programs.plasma.display.outputs = lib.mkIf config.programs.plasma.enable {
     "DP-1" = {
       mode               = "2560x1440@170";
       position           = "0,0";

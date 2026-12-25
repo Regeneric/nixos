@@ -2,9 +2,10 @@
   imports = [
     ../base.nix
 
-    ./display.nix
     ./powerdevil.nix
     ./touchpad.nix
+
+    ./display
 
     ../../modules/shell
   ];
