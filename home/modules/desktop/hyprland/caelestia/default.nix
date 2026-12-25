@@ -5,7 +5,7 @@ let
   hypr    = config.wayland.windowManager.hyprland;
 in
 {
-  programs.caelestia = lib.mkIf hypr.enable = {
+  programs.caelestia = lib.mkIf hypr.enable {
     enable     = lib.mkDefault true;
     cli.enable = lib.mkDefault true;
 
