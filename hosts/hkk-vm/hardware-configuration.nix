@@ -5,6 +5,9 @@
     (modulesPath + "/profiles/qemu-guest.nix")
   ];
 
+  services.qemuGuest.enable      = true;
+  services.spice-vdagentd.enable = true;
+
   boot.initrd.availableKernelModules = [ 
     "ahci" 
     "xhci_pci" 

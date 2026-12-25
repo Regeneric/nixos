@@ -128,6 +128,30 @@
               mac.address    = "52:54:00:00:00:01";
             };
 
+            input = [
+              {
+                type = "tablet";
+                bus  = "usb";
+              }
+            ];
+
+            channel = [
+              {
+                type = "spicevmc";
+                target = {
+                  type = "virtio";
+                  name = "com.redhat.spice.0";
+                };
+              }
+              {
+                type = "unix";
+                target = {
+                  type = "virtio";
+                  name = "org.qemu.guest_agent.0";
+                };
+              }
+            ];
+
             graphics = {
               type        = "spice";
               listen.type = "none";
