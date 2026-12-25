@@ -5,6 +5,10 @@ let
   hypr    = config.wayland.windowManager.hyprland;
 in
 {
+  imports = [
+    ./lock.nix
+  ];
+
   programs.caelestia = lib.mkIf hypr.enable {
     enable     = lib.mkDefault true;
     cli.enable = lib.mkDefault true;

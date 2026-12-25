@@ -18,12 +18,16 @@ let
   };
 
   services = {
-    sudo   = "sudo";
-    su     = "su";
-    polkit = "polkit-1";
-    login  = "login";
-    kde    = "kde";
+    sudo      = "sudo";
+    su        = "su";
+    polkit    = "polkit-1";
+    login     = "login";
+    kde       = "kde";
+    caelestia = "caelestia";
   };
+
+  isScreenLock       = name: builtins.elem name [ "kde" "caelestia" ];
+  allowsPasswordless = name: name == "login" || isScreenLock name;
 
   uses = policy: methodName:
     policy.primary == methodName || policy.fallback == methodName;
@@ -35,7 +39,7 @@ let
       unixOrder = service.rules.auth.unix.order;
       key       = service.u2f.enable;
       finger    = uses policy "fingerprint";
-      separate  = name == "kde";
+      separate  = isScreenLock name;
     in
     {
       u2f = {
@@ -48,7 +52,7 @@ let
       allowNullPassword = lib.mkIf (key || finger) (lib.mkForce false);
 
       rules.auth = lib.mkIf (key || finger) {
-        unix.control = lib.mkForce "requisite";
+        unix.control = lib.mkIf (name != "caelestia") (lib.mkForce "requisite");
         u2f.order    = lib.mkIf key (unixOrder + 10);
         fprintd = lib.mkIf (finger && !separate) {
           control = lib.mkForce "sufficient";
@@ -67,16 +71,17 @@ let
     {
       assertion =
         policy.primary != policy.fallback
-        && (policy.password || builtins.elem name [ "login" "kde" ])
+        && (policy.password || allowsPasswordless name)
         && (!finger || config.services.fprintd.enable)
         && (!finger || policy.password || policy.primary == "fingerprint")
-        && (name != "kde" || !finger || !policy.password);
+        && (!isScreenLock name || !finger || !policy.password);
       message = "Invalid hkk.pam.${name} policy for ${pamName}. Check fprintd, method order and password requirements.";
     };
 in
 {
   imports = [
     ./admin-password.nix
+    ./caelestia.nix
     ./fingerprint.nix
     ./sudo.nix
     ./u2f.nix
@@ -91,7 +96,7 @@ in
     (methods cfg.defaults.primary fallback) // {
       password = lib.mkOption {
         type        = lib.types.bool;
-        default     = cfg.${name}.primary == "u2f" || !(builtins.elem name [ "login" "kde" ]);
+        default     = cfg.${name}.primary == "u2f" || !(allowsPasswordless name);
         description = "Require a password before fingerprint authentication. U2F always requires a password.";
       };
     }
@@ -111,7 +116,7 @@ in
       config.services.displayManager.autoLogin.enable
     ) {
       systemd.services.display-manager.serviceConfig.KeyringMode = "inherit";
-    
+
       security.pam.services.sddm-autologin.rules.auth = {
         systemd_loadkey = {
           order      = autologin.rules.auth.permit.order + 10;
@@ -122,12 +127,9 @@ in
         kwallet = {
           order      = autologin.rules.auth.permit.order + 20;
           control    = "optional";
-	  modulePath = "${config.security.pam.services.login.kwallet.package}/lib/security/pam_kwallet5.so";
+          modulePath = "${config.security.pam.services.login.kwallet.package}/lib/security/pam_kwallet5.so";
         };
       };
     })
   ];
 }
-    
-
-

@@ -32,5 +32,12 @@
       fallback = "u2f";
       password = false;
     };
+
+    # Login with fingerprint only
+    caelestia = {
+      primary  = "fingerprint";
+      fallback = "u2f";
+      password = false;
+    };
   };
 }
