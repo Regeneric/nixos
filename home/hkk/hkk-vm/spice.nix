@@ -5,7 +5,7 @@ let
 in
 {
   config = lib.mkIf hypr.enable {
-    services.xwayclip.enable = lib.mkDefault true;
+    services.xwayclip.enable = false;
 
     wayland.windowManager.hyprland.settings.on = [
       {

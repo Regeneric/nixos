@@ -6,7 +6,7 @@
       output   = "Virtual-1";
       mode     = "1920x1200@59.88";
       position = "0x0";
-      scale    = 1;
+      scale    = 1.066667;
     }
   ];
 }
