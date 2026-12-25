@@ -33,8 +33,10 @@
 
     caelestia-shell.url = "github:caelestia-dots/shell";
     caelestia-shell.inputs.nixpkgs.follows = "nixpkgs";
-    caelestia-shell.inputs.quickshell.url = "github:quickshell-mirror/quickshell";
     
+    caelestia-shell.inputs.quickshell.url = "github:quickshell-mirror/quickshell";
+    caelestia-shell.inputs.quickshell.inputs.nixpkgs.follows = "nixpkgs";
+
     qylock.url = "github:Darkkal44/qylock";
     qylock.inputs.nixpkgs.follows = "nixpkgs";
   };
