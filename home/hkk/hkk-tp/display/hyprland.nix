@@ -6,7 +6,7 @@
       output    = "eDP-1";
       mode      = "1920x1200@60";
       position  = "0x0";
-      scale     = 1.066667;
+      scale     = 1.0;
       transform = 0;
       cm        = "srgb";
       vrr       = 0;

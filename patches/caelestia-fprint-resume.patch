@@ -1,0 +1,45 @@
+--- a/modules/lock/Pam.qml
++++ b/modules/lock/Pam.qml
+@@ -149,7 +149,10 @@
+         retryOnFail: true
+         enabled: GlobalConfig.lock.enableFprint
+         maxTries: GlobalConfig.lock.maxFprintTries
+-        onAvailProcExited: root.restartFprint()
++        onAvailProcExited: {
++            if (fprint.canAttempt && !fprint.active)
++                fprint.start();
++        }
+     }
+ 
+     ManualPamContext {
+@@ -161,8 +164,22 @@
+         maxTries: GlobalConfig.lock.maxFaceAuthTries
+     }
+ 
++    Timer {
++        id: wakeFprint
++        interval: 1000
++        onTriggered: {
++            if (root.lock.secure && fprint.enabled && !fprint.active)
++                fprint.checkAvailable();
++        }
++    }
++
+     Connections {
+         function onResumed(): void {
++            if (root.lock.secure && fprint.enabled) {
++                fprint.abort();
++                wakeFprint.restart();
++            }
++
+             if (face.canAttempt && !face.active && GlobalConfig.lock.triggerFaceAuthOnWake)
+                 face.start();
+         }
+@@ -184,6 +201,7 @@
+         }
+ 
+         function onUnlock(): void {
++            wakeFprint.stop();
+             fprint.abort();
+             face.abort();
+             passwd.abort();

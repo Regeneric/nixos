@@ -19,11 +19,10 @@
       password = true;
     };
 
-    # Login with fingerprint only
     login = {
       primary  = "fingerprint";
       fallback = "u2f";
-      password = false;
+      password = true;
     };
 
     # Login with fingerprint only

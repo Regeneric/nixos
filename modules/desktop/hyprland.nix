@@ -19,6 +19,13 @@
       kwalletmanager
     ];
 
-    xdg.portal.extraPortals = [ pkgs.kdePackages.kwallet ];
+    xdg.portal = {
+      extraPortals = [ pkgs.kdePackages.kwallet ];
+
+      config.hyprland = {
+        default = lib.mkDefault [ "hyprland" "gtk" ];
+        "org.freedesktop.impl.portal.Secret" = lib.mkDefault "kwallet";
+      };
+    };
   };
 }

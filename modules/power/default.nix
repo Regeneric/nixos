@@ -10,11 +10,8 @@ let
     "/sys/class/power_supply/BAT*/charge_control_end_threshold"
   ];
 
-  plasmaIntegration =
-    cfg.enable
-    && cfg.stop < 100
-    && config.services.upower.enable
-    && config.services.desktopManager.plasma6.enable;
+  fullCharge        = cfg.enable && cfg.stop < 100 && config.services.upower.enable;
+  plasmaIntegration = fullCharge && config.services.desktopManager.plasma6.enable;
 
   python = pkgs.python3.withPackages (ps: [
     ps.dbus-next
@@ -110,7 +107,9 @@ in
           });
         })
       ];
+    })
 
+    (lib.mkIf fullCharge {
       security.polkit.extraConfig = builtins.readFile ./power.js;
 
       systemd.services.hkk-charge-full = {
@@ -119,14 +118,14 @@ in
         wants = [ "upower.service" ];
         after = [ "upower.service" ];
 
-        unitConfig.ConditionPathExistsGlob = "/sys/class/power_supply/BAT*/charge_control_end_threshold";
+        unitConfig.ConditionPathExistsGlob = batteryConditions;
 
         serviceConfig = {
           Type                 = "simple";
           RuntimeDirectory     = "hkk-charge-full";
           RuntimeDirectoryMode = "0755";
           ExecStart            = "${helper} full";
-          ExecStopPost         = "${helper} restore ${toString cfg.start} ${toString cfg.stop}";
+          ExecStopPost         = restore;
           Restart              = "no";
           NoNewPrivileges      = true;
           PrivateTmp           = true;

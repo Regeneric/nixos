@@ -1,0 +1,78 @@
+--- a/modules/bar/popouts/Battery.qml
++++ b/modules/bar/popouts/Battery.qml
+@@ -2,4 +2,6 @@
+ 
+ import QtQuick
++import QtQuick.Layouts
++import Quickshell.Io
+ import Quickshell.Services.UPower
+ import Caelestia.Config
+@@ -7,4 +9,5 @@
+ import Caelestia.Scheme
+ import qs.components
++import qs.components.controls
+ 
+ Column {
+@@ -228,4 +231,62 @@
+         }
+     }
++
++    RowLayout {
++        id: fullCharge
++
++        width: root.width
++        visible: UPower.displayDevice.isLaptopBattery
++        spacing: Tokens.spacing.medium
++
++        StyledText {
++            Layout.fillWidth: true
++            wrapMode: Text.WordWrap
++            text: Tr.tr("Charge to 100%")
++        }
++
++        StyledSwitch {
++            id: toggle
++
++            disabled: UPower.onBattery || chargeRequest.running || !marker.ready
++            onToggled: chargeRequest.exec([
++                "systemctl", "--no-ask-password",
++                checked ? "start" : "stop", "hkk-charge-full.service"
++            ])
++        }
++
++        Process {
++            id: chargeRequest
++
++            onExited: code => {
++                if (code !== 0)
++                    console.warn("hkk-charge-full failed:", code);
++                marker.reload();
++            }
++        }
++
++        FileView {
++            id: marker
++
++            property bool ready: false
++
++            path: "/run/hkk-charge-full/active"
++            printErrors: false
++            onLoaded: {
++                toggle.checked = true;
++                ready = true;
++            }
++            onLoadFailed: error => {
++                toggle.checked = false;
++                ready = error === FileViewError.FileNotFound;
++            }
++        }
++
++        Timer {
++            interval: 1000
++            repeat: true
++            running: fullCharge.visible && !chargeRequest.running
++            onTriggered: marker.reload()
++        }
++    }
+ 
+     component Fill: AnchorChanges {

@@ -6,7 +6,9 @@ let
 in
 {
   imports = [
+    ./keybinds.nix
     ./lock.nix
+    ./package.nix
   ];
 
   programs.caelestia = lib.mkIf hypr.enable {

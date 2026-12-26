@@ -6,6 +6,7 @@
 
     ./caelestia
     ./input
+    ./power
   ];
 
   wayland.windowManager.hyprland = {
