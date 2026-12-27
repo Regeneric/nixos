@@ -13,7 +13,7 @@ in
 
   config = lib.mkIf (cfg.enable && cfg.https) (lib.mkMerge [
     {
-      networking.acme.${zone}.enable = lib.mkDefault true;
+      networking.acme.${zone}.enable = lib.mkOverride 90 true;
 
       assertions = [
         {
@@ -26,19 +26,9 @@ in
     (lib.mkIf config.networking.acme.${zone}.enable {
       networking.hosts.${address} = [ domain ];
 
-      security.acme.certs.${zone} = {
-        dnsResolver                      = lib.mkDefault "${address}:53";
-        dnsAuthoritativePropagationCheck = lib.mkDefault false;
-        dnsRecursivePropagationCheck     = lib.mkDefault true;
-
-        postRun = ''
-          ${config.systemd.package}/bin/systemctl --machine=pihole restart pihole-ftl.service
-        '';
-      };
-
-      systemd.services."acme-order-renew-${zone}".after = [
-        "container@pihole.service"
-      ];
+      security.acme.certs.${zone}.postRun = ''
+        ${config.systemd.package}/bin/systemctl --machine=pihole restart pihole-ftl.service
+      '';
 
       systemd.services."container@pihole" = {
         requires = [ "acme-${zone}.service" ];

@@ -3,6 +3,13 @@
 {
   wayland.windowManager.hyprland.settings.bind = lib.mkIf config.programs.caelestia.enable [
     {
+      # Launcher
+      _args = [
+        "SUPER + space"
+        (lib.generators.mkLuaInline ''hl.dsp.global("caelestia:launcher")'')
+      ];
+    }
+    {
       # Screen brightness up
       _args = [
         "XF86MonBrightnessUp"

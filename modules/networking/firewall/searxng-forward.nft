@@ -1,0 +1,25 @@
+chain forward {
+    type filter hook forward priority -10; policy accept;
+
+    # Allow replies to connections initiated by SearXNG.
+    oifname "ve-searxng" ct state established,related accept
+
+    # Block forwarded connections to SearXNG.
+    oifname "ve-searxng" counter drop
+
+    # Block private, shared, loopback and link-local destinations.
+    iifname "ve-searxng" ip daddr {
+        10.0.0.0/8,
+        100.64.0.0/10,
+        127.0.0.0/8,
+        169.254.0.0/16,
+        172.16.0.0/12,
+        192.168.0.0/16
+    } counter drop
+
+    # Allow outbound IPv4 HTTPS from the container.
+    iifname "ve-searxng" ip saddr @localAddress@ tcp dport 443 counter accept
+
+    # Block all other traffic forwarded from SearXNG.
+    iifname "ve-searxng" counter drop
+}

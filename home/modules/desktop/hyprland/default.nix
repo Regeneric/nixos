@@ -2,6 +2,7 @@
 
 {
   imports = [
+    ./decorations.nix
     ./polkit.nix
 
     ./caelestia

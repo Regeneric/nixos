@@ -1,0 +1,23 @@
+chain output {
+    type filter hook output priority filter; policy drop;
+
+    # Allow local communication.
+    oifname "lo" accept
+
+    # Allow established connections and related traffic.
+    ct state established,related accept
+
+    # Allow DNS queries exclusively to the configured resolver.
+    ip daddr @dnsAddress@ meta l4proto { tcp, udp } th dport 53 counter accept
+
+    # Block access to private and link-local IPv4 networks.
+    ip daddr {
+        10.0.0.0/8,
+        172.16.0.0/12,
+        192.168.0.0/16,
+        169.254.0.0/16
+    } counter drop
+
+    # Allow outbound HTTPS over IPv4.
+    meta nfproto ipv4 tcp dport 443 counter accept
+}

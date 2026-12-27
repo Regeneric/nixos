@@ -6,6 +6,9 @@ let
 
   piholeEnabled = config.networking.pihole.enable;
   piholeAddress = config.containers.pihole.localAddress;
+
+  searxngEnabled     = config.networking.searxng.enable or false;
+  searxngHostAddress = config.containers.searxng.hostAddress;
 in
 {
   networking.networkmanager = lib.mkIf piholeEnabled {
@@ -28,12 +31,14 @@ in
       DNSStubListener    = lib.mkDefault true;
       ReadEtcHosts       = lib.mkDefault true;
       FallbackDNS        = lib.mkDefault (if piholeEnabled then "" else "1.1.1.1");
+
+      DNSStubListenerExtra = lib.mkIf searxngEnabled [ searxngHostAddress ];
     };
 
     dnsDelegates = lib.mkIf vpnEnabled {
       conpeek.Delegate = {
         DefaultRoute = lib.mkDefault false;
-        FirewallMark = lib.mkDefault 53001;    
+        FirewallMark = lib.mkDefault 53001;
       };
     };
   };
@@ -52,7 +57,7 @@ in
     templates."conpeek-dns.conf" = {
       path  = "/run/systemd/dns-delegate.d/conpeek.dns-delegate.d/10-sops.conf";
       owner = "root";
-      group = "systemd-resolve";
+      group = "root";
       mode  = "0440";
 
       reloadUnits = [ "systemd-resolved.service" ];
@@ -69,4 +74,11 @@ in
     after = lib.optional config.sops.useSystemdActivation
       "sops-install-secrets.service";
   };
+
+  assertions = [
+    {
+      assertion = !searxngEnabled || config.services.resolved.enable;
+      message   = "SearXNG requires systemd-resolved on the host.";
+    }
+  ];
 }

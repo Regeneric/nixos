@@ -9,5 +9,7 @@
     programs.thunar.enable  = true;
     services.gvfs.enable    = lib.mkDefault true;    # Network drives
     services.tumbler.enable = lib.mkDefault true;    # Thumbnails
+
+    systemd.services.home-manager-hkk.environment.GIO_USE_VFS = "local";
   };
 }

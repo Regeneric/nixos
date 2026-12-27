@@ -7,6 +7,7 @@
     ./acme
     ./firewall
     ./pihole
+    ./searxng
     ./vpn-ipsec
   ];
 

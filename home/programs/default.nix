@@ -18,8 +18,17 @@
         default = [ ];
       };
 
+      packageTransforms = lib.mkOption {
+        type    = lib.types.listOf (lib.types.functionTo lib.types.package);
+        default = [];
+      };
+
       packages = lib.mkOption {
-        apply = lib.subtractLists config.home.excludePackages;
+        apply = packages:
+          let
+            included = lib.subtractLists config.home.excludePackages packages;
+          in
+          map (package: lib.pipe package config.home.packageTransforms) included;
       };
     };
 

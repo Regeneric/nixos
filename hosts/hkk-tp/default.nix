@@ -13,6 +13,7 @@
     ./pam.nix
     ./pihole.nix
     ./ramdisk.nix
+    ./searxng.nix
     ./secure-boot.nix
     ./sops.nix
     ./ssh.nix

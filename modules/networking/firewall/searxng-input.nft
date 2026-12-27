@@ -1,0 +1,2 @@
+# Allow SearXNG to query the host's systemd-resolved listener.
+iifname "ve-searxng" ip saddr @localAddress@ ip daddr @hostAddress@ meta l4proto { tcp, udp } th dport 53 counter accept

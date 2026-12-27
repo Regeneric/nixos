@@ -9,6 +9,8 @@ in
     ./keybinds.nix
     ./lock.nix
     ./package.nix
+
+    ./theme
   ];
 
   programs.caelestia = lib.mkIf hypr.enable {
