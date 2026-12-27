@@ -1,0 +1,25 @@
+--- a/modules/lock/Pam.qml
++++ b/modules/lock/Pam.qml
+@@ -88,6 +88,6 @@
+         id: passwd
+ 
+-        config: "passwd"
+-        configDirectory: Quickshell.shellPath("assets/pam.d")
++        config: "caelestia"
++        configDirectory: "/etc/pam.d"
+ 
+         // Non-prompt messages, e.g. pam_faillock's lockout notice. They are localised, so don't match on the text
+@@ -145,5 +145,5 @@
+         id: fprint
+ 
+-        config: "fprint"
++        config: "caelestia-fingerprint"
+         availCommand: ["sh", "-c", "fprintd-list $USER"]
+         retryOnFail: true
+@@ -257,5 +257,5 @@
+             id: pam
+ 
+-            configDirectory: Quickshell.shellPath("assets/pam.d")
++            configDirectory: "/etc/pam.d"
+ 
+             onCompleted: res => {

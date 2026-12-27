@@ -22,6 +22,7 @@ let
 in
 {
   imports = [
+    ./btop.nix
     ./cursor.nix
     ./fonts.nix
     ./gtk.nix
@@ -33,6 +34,9 @@ in
     ./terminal.nix
     ./starship.nix
     ./wallpaper.nix
+
+    ./spotify
+    ./vesktop
   ];
 
   options.hkk.caelestia.theme.targets = lib.genAttrs targets (name:

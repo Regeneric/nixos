@@ -1,0 +1,79 @@
+--- a/include/caelestia/scheme/scheme.hpp
++++ b/include/caelestia/scheme/scheme.hpp
+@@ -142,6 +142,7 @@
+     QColor colour;
+ };
+ 
++[[nodiscard]] std::optional<SchemeData> wallpaperProfile(const QString& path);
+ QList<NamedColour> namedColours(const SchemeColours& colours);
+ QString modeName(Mode mode);
+ 
+--- a/src/scheme/dynamicscheme.cpp
++++ b/src/scheme/dynamicscheme.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include <qbytearray.h>
+ #include <qdatastream.h>
++#include <qdir.h>
+ #include <qiodevice.h>
+ #include <qstringlist.h>
+ 
+@@ -9,6 +10,7 @@
+ #include <stdexcept>
+ #include <utility>
+ 
++#include "caelestia/config/config.hpp"
+ #include "caelestia/scheme/generator.hpp"
+ #include "colournames.hpp"
+ #include "logging.hpp"
+@@ -116,6 +118,37 @@
+ 
+ } // namespace
+ 
++std::optional<SchemeData> wallpaperProfile(const QString& path) {
++    const auto& cfg = config::Config::instance();
++    const QDir root(cfg.paths().wallpapersDir());
++    const auto name = root.relativeFilePath(path);
++    if (name.startsWith(u"../"))
++        return std::nullopt;
++
++    const auto profiles = cfg.root().value(u"wallpapers"_s).toObject();
++    const auto profile = profiles.value(name).toObject();
++    if (profile.isEmpty())
++        return std::nullopt;
++
++    const auto seed = QColor::fromString(profile.value(u"color"_s).toString());
++    const auto flavour = profile.value(u"flavour"_s).toString(u"fidelity"_s);
++    const auto mode = profile.value(u"mode"_s).toString() == u"light" ? Mode::Light : Mode::Dark;
++    if (!seed.isValid() || !variantNames().contains(flavour))
++        return std::nullopt;
++
++    auto colours = generate(seed, toVariant(flavour), mode);
++    const auto overrides = profile.value(u"overrides"_s).toObject();
++    const auto apply = [&](const QString& key, QColor& colour) {
++        const auto value = QColor::fromString(overrides.value(key).toString());
++        if (value.isValid())
++            colour = value;
++    };
++#define COLOUR(key) apply(u## #key ""_s, colours.key);
++    CAELESTIA_SCHEME_COLOURS(COLOUR)
++#undef COLOUR
++    return SchemeData{ .name = u"dynamic"_s, .flavour = flavour, .mode = mode, .colours = colours };
++}
++
+ DynamicScheme::DynamicScheme(const DynamicStyle& style, QColor colour)
+     : Scheme(style.name.toString(), variantNames())
+     , m_style(style)
+--- a/src/wallpaper/wallpaper.cpp
++++ b/src/wallpaper/wallpaper.cpp
+@@ -45,6 +45,10 @@
+ 
+ QFuture<scheme::SchemeData> dynamicScheme(
+     const QString& path, const scheme::SchemeRef& state, config::SmartSchemeOpts smart) {
++    if (state.name == u"dynamic") {
++        if (auto profile = scheme::wallpaperProfile(path))
++            return QtFuture::makeReadyValueFuture(std::move(*profile));
++    }
+     return media::analyseForPath(path)
+         .then([path, state, smart](const media::Analysis& analysis) {
+             if (analysis.colours.isEmpty()) {

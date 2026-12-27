@@ -1,0 +1,68 @@
+--- /dev/null
++++ b/services/BarColours.qml
+@@ -0,0 +1,33 @@
++pragma Singleton
++
++import QtQuick
++import Quickshell
++import Quickshell.Io
++import Caelestia.Config
++import Caelestia.Scheme
++import qs.utils
++
++Singleton {
++    id: root
++
++    property var profiles: ({})
++    readonly property var bar: {
++        const path = Wallpapers.current;
++        const prefix = LibConfig.wallpapersDir + "/";
++        if (Colours.scheme !== "dynamic" || !path.startsWith(prefix))
++            return {};
++        return profiles[path.slice(prefix.length)]?.bar ?? {};
++    }
++
++    function resolve(key: string, fallback: color): color {
++        const value = bar[key];
++        if (!value)
++            return fallback;
++        return value.startsWith("#") ? value : Colours.palette[value] ?? fallback;
++    }
++
++    FileView {
++        path: Paths.config + "/config.json"
++        onLoaded: root.profiles = JSON.parse(text()).wallpapers ?? {}
++    }
++}
+--- a/modules/bar/components/OsIcon.qml
++++ b/modules/bar/components/OsIcon.qml
+@@ -44,3 +44,3 @@
+             implicitSize: Math.round(Tokens.font.body.large.pointSize * 1.2)
+-            colour: Colours.palette.tertiary
++            colour: BarColours.resolve("logo", Colours.palette.tertiary)
+         }
+--- a/modules/bar/components/ActiveWindow.qml
++++ b/modules/bar/components/ActiveWindow.qml
+@@ -15,3 +15,3 @@
+     required property Brightness.Monitor monitor
+-    property color colour: Colours.palette.primary
++    property color colour: BarColours.resolve("activeWindow", Colours.palette.primary)
+ 
+--- a/modules/bar/components/Clock.qml
++++ b/modules/bar/components/Clock.qml
+@@ -13,3 +13,3 @@
+ 
+-    readonly property color colour: Colours.palette.tertiary
++    readonly property color colour: BarColours.resolve("clock", Colours.palette.tertiary)
+     readonly property int padding: Config.bar.clock.background ? Tokens.padding.medium : Tokens.padding.extraSmall
+--- a/modules/bar/components/Power.qml
++++ b/modules/bar/components/Power.qml
+@@ -4,2 +4,3 @@
+ import qs.components
++import qs.services
+ 
+@@ -29,3 +30,3 @@
+         text: "power_settings_new"
+-        color: Colours.palette.error
++        color: BarColours.resolve("power", Colours.palette.error)
+         fontStyle: Tokens.font.icon.builders.small.weight(Font.Bold).build()

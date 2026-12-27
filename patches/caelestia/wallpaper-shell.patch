@@ -1,0 +1,13 @@
+--- a/plugin/src/Caelestia/Scheme/colours.cpp
++++ b/plugin/src/Caelestia/Scheme/colours.cpp
+@@ -107,6 +107,10 @@
+ QFuture<lib::SchemeData> resolveScheme(
+     const QString& scheme, const QString& flavour, lib::Mode mode, SmartSchemeOpts smart) {
+     if (lib::Scheme::dynamicNames().contains(scheme)) {
++        if (scheme == u"dynamic") {
++            if (auto profile = lib::wallpaperProfile(Wallpapers::instance()->current()))
++                return QtFuture::makeReadyValueFuture(std::move(*profile));
++        }
+         const auto analysis = Wallpapers::instance()->analysis();
+         if (analysis.colours.isEmpty()) {
+             return QtFuture::makeExceptionalFuture<lib::SchemeData>(

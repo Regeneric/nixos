@@ -1,22 +1,45 @@
-{ config, lib, options, osConfig, ... }:
+{ config, lib, options, osConfig, pkgs, caelestiaShell, ... }:
 
 let
-  shell      = options.programs.caelestia.package.default;
+  system     = pkgs.stdenv.hostPlatform.system;
   fullCharge = osConfig.systemd.services.hkk-charge-full.enable or false;
+  patchesDir = ../../../../../patches/caelestia;
+
+  library = caelestiaShell.inputs.caelestia-lib.packages.${system}.default.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [ (patchesDir + "/wallpaper-lib.patch") ];
+  });
+
+  cli = (options.programs.caelestia.cli.package.default.override {
+    caelestia-lib = library;
+  }).overrideAttrs (old: {
+    patches = (old.patches or []) ++ [ (patchesDir + "/wallpaper-cli.patch") ];
+  });
+
+  shell = options.programs.caelestia.package.default.override (args: {
+    caelestia-lib = library;
+    caelestia-cli = cli;
+
+    # The shell builds its C++ plugin as a separate derivation.
+    stdenv = args.stdenv // {
+      mkDerivation = attrs:
+        if (attrs.name or "") == "caelestia-qml-plugin" then
+          args.stdenv.mkDerivation (attrs // {
+            patches = (attrs.patches or []) ++ [ (patchesDir + "/wallpaper-shell.patch") ];
+          })
+        else args.stdenv.mkDerivation attrs;
+    };
+  });
 in
 {
   programs.caelestia = lib.mkIf config.programs.caelestia.enable {
-    package = shell.overrideAttrs (old: {
-      patches = (old.patches or [])
-        ++ [ ../../../../../patches/caelestia-fprint-resume.patch ]
-        ++ lib.optional fullCharge ../../../../../patches/caelestia-charge-full.patch;
+    cli.package = cli;
 
-      postPatch = (old.postPatch or "") + ''
-        substituteInPlace modules/lock/Pam.qml \
-          --replace-fail 'config: "passwd"' 'config: "caelestia"' \
-          --replace-fail 'config: "fprint"' 'config: "caelestia-fingerprint"' \
-          --replace-fail 'configDirectory: Quickshell.shellPath("assets/pam.d")' 'configDirectory: "/etc/pam.d"'
-      '';
+    package = shell.overrideAttrs (old: {
+      patches = (old.patches or []) ++ [
+        (patchesDir + "/pam.patch")
+        (patchesDir + "/fprint-resume.patch")
+        (patchesDir + "/bar-colours.patch")
+      ] ++ lib.optional fullCharge (patchesDir + "/charge-full.patch");
     });
   };
 }

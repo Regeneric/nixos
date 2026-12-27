@@ -15,6 +15,7 @@
     settings = {
       general = {
         instance_name = lib.mkDefault "SearXNG";
+        contact_url   = lib.mkDefault "mailto:abuse@itcrowd.net.pl";
         debug         = lib.mkDefault false;
       };
 

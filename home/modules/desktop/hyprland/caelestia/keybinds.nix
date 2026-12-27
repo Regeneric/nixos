@@ -1,5 +1,9 @@
 { config, lib, ... }:
 
+let
+  directory = "${config.xdg.userDirs.pictures}/Screenshots";
+  filename  = "Screenshot_$(date +%Y-%m-%d_%H-%M-%S-%3N).png";
+in
 {
   wayland.windowManager.hyprland.settings.bind = lib.mkIf config.programs.caelestia.enable [
     {
@@ -7,6 +11,13 @@
       _args = [
         "SUPER + space"
         (lib.generators.mkLuaInline ''hl.dsp.global("caelestia:launcher")'')
+      ];
+    }
+    {
+      # Screenshot
+      _args = [
+        "Print"
+        (lib.generators.mkLuaInline ''hl.dsp.exec_cmd([[caelestia screenshot region --clipboard --save "${directory}/${filename}"]])'')
       ];
     }
     {

@@ -7,6 +7,10 @@
     "duckduckgo"
     "google"
     "wikipedia"
+    "yahoo"
+    "bing"
+    "wiby"
+    "yep"
 
     # Images
     "brave.images"
@@ -29,6 +33,7 @@
     "stackoverflow"
     "superuser"
     "askubuntu"
+    "boardreader"
 
     # Maps, music, science and files
     "openstreetmap"
@@ -38,9 +43,22 @@
   ];
 
   services.searx.settings.engines = lib.mkDefault [
-    { name = "google";     disabled = true;  }    # Google is optional, accessed by !go
-    { name = "gitlab";     disabled = false; }
-    { name = "nixos wiki"; disabled = false; }
+    { name = "google";         disabled = true;  }    # Google is optional, accessed by !go
+    { name = "yahoo";          disabled = false; }
+    { name = "bing";           disabled = false; }
+    { name = "brave";          disabled = false; }
+    { name = "wiby";           disabled = true;  }    # !wib
+    { name = "yep";            disabled = true;  }    # !yep
+    { name = "gitlab";         disabled = false; }
+    { name = "nixos wiki";     disabled = false; }
+    { name = "wikipedia";      disabled = false; }
+    { name = "openstreetmap";  disabled = false; }
+
+    {
+      name       = "boardreader";
+      categories = [ "it" ];
+      disabled   = false;    # !boa
+    }
 
     {
       name       = "searchix";

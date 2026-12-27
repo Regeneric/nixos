@@ -97,6 +97,8 @@
             vscode-extensions.overlays.default
           ];
 
+          home-manager.extraSpecialArgs.caelestiaShell = caelestia-shell;
+
           home-manager.sharedModules = [
             plasma-manager.homeModules.plasma-manager
             

@@ -1,9 +1,9 @@
+{ local, urls, ramdisks }:
 { osConfig, config, lib, pkgs, ... }:
 
 let
-  cfg = config.hkk.dolphin.places;
+  cfg = config.hkk.places;
 
-  dirs = config.xdg.userDirs;
   home = config.home.homeDirectory;
   data = config.xdg.dataHome;
 
@@ -13,21 +13,6 @@ let
   bin  = "${pkgs.coreutils}/bin";
   exec = lib.hm.strings.escapeSystemdExecArgs;
 
-  local = path: "file://" + lib.concatMapStringsSep "/" lib.strings.escapeURL (lib.splitString "/" path);
-
-  urls = {
-    home      = local home;
-    desktop   = local dirs.desktop;
-    documents = local dirs.documents;
-    projects  = local dirs.projects;
-    downloads = local dirs.download;
-    music     = local dirs.music;
-    pictures  = local dirs.pictures;
-    videos    = local dirs.videos;
-    trash     = "trash:/";
-  };
-
-  ramdisks     = lib.filterAttrs (_: d: d.enable) (osConfig.hkk.storage.ramdisks or {});
   ramdiskPlace = path: _:
     let
       label = lib.escapeXML path;
@@ -44,17 +29,6 @@ let
   );
 in
 {
-  options.hkk.dolphin.places = lib.mapAttrs (name: _: {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = !(builtins.elem name [
-        "desktop"
-        "download"
-        "documents"
-      ]);
-    };
-  }) urls;
-
   config.systemd.user.services.dolphin-places = lib.mkIf (osConfig.hkk.desktop.fileManager == "dolphin") {
     Unit = {
       Description = "Apply KDE Places";

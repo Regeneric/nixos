@@ -1,6 +1,7 @@
 {
   imports = [
     ../modules/git.nix
+    ../modules/places.nix
     ../modules/trash.nix
     ../modules/xdg.nix
 

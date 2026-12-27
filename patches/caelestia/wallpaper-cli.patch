@@ -1,0 +1,29 @@
+--- a/src/scheme/schemeimpl.cpp
++++ b/src/scheme/schemeimpl.cpp
+@@ -286,19 +286,22 @@
+         const auto flavour = resolveFlavour(*scheme, args.flavour, warnings);
+         const auto mode = resolveMode(scheme->name(), flavour, args.mode, warnings);
+ 
+-        theme::Theme(flavour.data(mode).takeResult()).apply().waitForFinished();
++        const auto profile = scheme->name() == u"dynamic"
++            ? lib::wallpaperProfile(wallpaper::currentWallpaper()) : std::nullopt;
++        const auto data = profile ? *profile : flavour.data(mode).takeResult();
++        theme::Theme(data).apply().waitForFinished();
+ 
+         if (context.json) {
+             printJson({
+                 { u"name"_s, scheme->name() },
+-                { u"flavour"_s, flavour.name() },
+-                { u"mode"_s, lib::modeName(mode) },
++                { u"flavour"_s, data.flavour },
++                { u"mode"_s, lib::modeName(data.mode) },
+                 { u"warnings"_s, QJsonArray::fromStringList(warnings) },
+             });
+         } else {
+             printWarnings(warnings);
+             QTextStream(stdout) << u"Scheme set to %1 (%2, %3)\n"_s.arg(
+-                scheme->name(), flavour.name(), lib::modeName(mode));
++                scheme->name(), data.flavour, lib::modeName(data.mode));
+         }
+     } catch (const std::exception& e) {
+         return common::printError(QString::fromUtf8(e.what()), context.json, warnings);
