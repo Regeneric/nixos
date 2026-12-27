@@ -6,9 +6,11 @@
     ./admin-password.nix
     ./boot.nix
     ./disko.nix
+    ./ntp.nix
     ./packages.nix
     ./pam.nix
     ./pihole.nix
+    ./power.nix
     ./secure-boot.nix
     ./sops.nix
     ./ssh.nix
@@ -20,7 +22,7 @@
 
   networking.hostName                 = "hkk-pi";
   boot.initrd.systemd.emergencyAccess = false;
-  hkk.desktop.environment             = "plasma";    # TBC
+  hkk.desktop.environment             = "hyprland";    # TBC
 
   home-manager = {
     useGlobalPkgs   = true;

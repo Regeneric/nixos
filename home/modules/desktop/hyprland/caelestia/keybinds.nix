@@ -37,6 +37,13 @@ in
       ];
     }
     {
+      # Lock screen
+      _args = [
+        "SUPER + L"
+        (lib.generators.mkLuaInline ''hl.dsp.global("caelestia:lock")'')
+      ];
+    }
+    {
       # Session menu
       _args = [
         "CTRL + ALT + Delete"

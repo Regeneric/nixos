@@ -8,6 +8,7 @@
     ./powerdevil.nix
     ./touchpad.nix
 
+    ./caelestia
     ./display
 
     ../../modules/shell

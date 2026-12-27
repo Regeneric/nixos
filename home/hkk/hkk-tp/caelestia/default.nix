@@ -1,0 +1,17 @@
+{ lib, osConfig, ... }:
+
+let
+  patchesDir = ../../../../patches/hkk-tp/caelestia;
+  fprint     = osConfig.security.pam.services.caelestia-fingerprint.fprintAuth or false;
+  fullCharge = osConfig.systemd.services.hkk-charge-full.enable or false;
+in
+{
+  programs.caelestia = {
+    # Use Vulkan instead of OpenGL
+    systemd.environment = [ "QSG_RHI_BACKEND=vulkan" ];
+
+    extraShellPatches =
+      lib.optional fprint (patchesDir + "/fprint-resume.patch")
+      ++ lib.optional fullCharge (patchesDir + "/charge-full.patch");
+  };
+}

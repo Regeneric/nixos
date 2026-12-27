@@ -1,0 +1,87 @@
+--- a/plugin/src/Caelestia/Services/cpu.cpp
++++ b/plugin/src/Caelestia/Services/cpu.cpp
+@@ -45,5 +45,5 @@
+     f.close();
+ 
+-    static const QRegularExpression k_re(u"model name\\s*:\\s*(.+)"_s);
++    static const QRegularExpression k_re(u"(?:model name|Model)\\s*:\\s*(.+)"_s);
+     const auto match = k_re.match(QString::fromLatin1(data));
+     if (!match.hasMatch()) {
+--- a/plugin/src/Caelestia/Services/sensorslib.cpp
++++ b/plugin/src/Caelestia/Services/sensorslib.cpp
+@@ -146,5 +146,6 @@
+     forEachTempFeature(
+         SENSORS_BUS_TYPE_ANY, [&](const sensors_chip_name* chip, const sensors_feature* feat, const QByteArray& label) {
+-            if (labelStartsWith(label, "Package id ") || labelEquals(label, "Tdie")) {
++            if (labelStartsWith(label, "Package id ") || labelEquals(label, "Tdie")
++                || std::strcmp(chip->prefix, "cpu_thermal") == 0) {
+                 if (const auto v = readTempInput(chip, feat))
+                     primary = v;
+--- a/plugin/src/Caelestia/Services/gpu.hpp
++++ b/plugin/src/Caelestia/Services/gpu.hpp
+@@ -79,4 +79,6 @@
+     // set is static at runtime) and reused by resolution and the tick path.
+     QStringList m_busyFiles;
++    quint64 m_v3dTime = 0;
++    quint64 m_v3dRuntime = 0;
+ 
+     // Bumped per resolution so callbacks from a superseded probe are dropped
+--- a/plugin/src/Caelestia/Services/gpu.cpp
++++ b/plugin/src/Caelestia/Services/gpu.cpp
+@@ -26,4 +26,7 @@
+             continue;
+         }
++        const auto stats = path + u"/device/gpu_stats"_s;
++        if (QFile::exists(stats) && QFile::symLinkTarget(path + u"/device/driver"_s).endsWith(u"/v3d"))
++            return { stats };
+         const QString busy = path + u"/device/gpu_busy_percent"_s;
+         if (QFile::exists(busy)) {
+@@ -220,4 +223,13 @@
+     const int generation = ++m_generation;
+ 
++    if ((m_userType == GpuType::Auto || m_userType == GpuType::Generic)
++        && m_busyFiles.value(0).endsWith(u"/gpu_stats")) {
++        m_v3dTime = 0;
++        setType(GpuType::Generic);
++        setName(u"Broadcom V3D (render, SoC temp.)"_s);
++        setDetecting(false);
++        return;
++    }
++
+     if (m_userType != GpuType::Auto) {
+         setType(m_userType);
+@@ -313,4 +325,26 @@
+         QFile f(path);
+         if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
++            continue;
++        }
++        if (path.endsWith(u"/gpu_stats")) {
++            // V3D: queue timestamp jobs runtime. Both counters are in ns.
++            for (const auto& line : f.readAll().split('\n')) {
++                const auto cols = line.simplified().split(' ');
++                if (cols.size() != 4 || cols[0] != "render")
++                    continue;
++                bool timeOk = false, runtimeOk = false;
++                const auto time = cols[1].toULongLong(&timeOk);
++                const auto runtime = cols[3].toULongLong(&runtimeOk);
++                if (!timeOk || !runtimeOk)
++                    break;
++                if (m_v3dTime && time > m_v3dTime && runtime >= m_v3dRuntime) {
++                    const auto busy = double(runtime - m_v3dRuntime) / double(time - m_v3dTime);
++                    sum = qMin(100.0, 100.0 * busy);
++                    count = 1;
++                }
++                m_v3dTime = time;
++                m_v3dRuntime = runtime;
++                break;
++            }
+             continue;
+         }
+@@ -366,5 +400,6 @@
+ 
+ void Gpu::readGpuTemperature() {
+-    const auto t = sensorslib::gpuPciAverageTemp();
++    const auto t = m_busyFiles.value(0).endsWith(u"/gpu_stats")
++        ? sensorslib::cpuPackageTemp() : sensorslib::gpuPciAverageTemp();
+     const qreal newTemp = t.value_or(0.0);
+     if (std::abs(newTemp - m_temperature) > 0.05) {
