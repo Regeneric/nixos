@@ -18,6 +18,7 @@ let
   ] ++ lib.mapAttrsToList (path: _: "${local path} RAM Disk (${path})") ramdisks;
 
   hidden = [ "computer:///" "recent:///" ]
+    ++ lib.optional (lib.elem "x-gvfs-show" osConfig.fileSystems."/".options) "file:///"
     ++ lib.optional (!cfg.home.enable) urls.home
     ++ lib.optional (!cfg.desktop.enable && urls.desktop != "" && urls.desktop != urls.home) urls.desktop
     ++ lib.optional (!cfg.trash.enable) "trash:///";

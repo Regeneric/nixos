@@ -2,7 +2,7 @@
   hkk.storage.udisks = {
     useMapperNames = true;
 
-    # I only want decrypted cryptroot and cryptwork to be visible
+    # Show cryptroot and a single entry for the two-device storage filesystem.
     hide = {
       luksPartitions = "all";
       containers     = "all";
@@ -12,5 +12,11 @@
         adata = [ "storage1" ];
       };
     };
+  };
+
+  # Thunar (GVFS) specific
+  fileSystems = {
+    "/".options        = [ "x-gvfs-show" "x-gvfs-name=System  (/)" ];
+    "/storage".options = [ "x-gvfs-show" "x-gvfs-name=Storage (/storage)" ];
   };
 }

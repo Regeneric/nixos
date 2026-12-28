@@ -2,6 +2,7 @@ searchix:
 { lib, ... }:
 
 let
+  # Use local Searchix instance if available
   searchixURL = if searchix == null then "https://searchix.ovh" else searchix.baseURL;
 in
 {
@@ -47,12 +48,12 @@ in
   ];
 
   services.searx.settings.engines = lib.mkDefault [
-    { name = "google";         disabled = true;  }    # Google is optional, accessed by !go
+    { name = "google";         disabled = false;  }
     { name = "yahoo";          disabled = false; }
     { name = "bing";           disabled = false; }
     { name = "brave";          disabled = false; }
     { name = "wiby";           disabled = true;  }    # !wib
-    { name = "yep";            disabled = true;  }    # !yep
+    { name = "yep";            disabled = false; }
     { name = "gitlab";         disabled = false; }
     { name = "nixos wiki";     disabled = false; }
     { name = "wikipedia";      disabled = false; }
@@ -61,7 +62,7 @@ in
     {
       name       = "boardreader";
       categories = [ "it" ];
-      disabled   = false;    # !boa
+      disabled   = false;    # !boa or !it for the whole category
     }
 
     {
@@ -69,7 +70,7 @@ in
       engine     = "xpath";
       shortcut   = "nix";
       categories = [ "it" ];
-      disabled   = true;    # !nix
+      disabled   = true;    # !nix or !it for the whole category
 
       search_url    = "${searchixURL}/?query={query}&page={pageno}";
       paging        = true;

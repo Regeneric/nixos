@@ -7,6 +7,7 @@
     settings = {
       main = {
         font = lib.mkDefault "JetBrainsMono Nerd Font Mono:size=11";
+        pad  = lib.mkDefault "16x12";
       };
 
       colors-dark.alpha  = lib.mkDefault "0.93";

@@ -1,0 +1,11 @@
+--- a/src/theme/terminal.cpp
++++ b/src/theme/terminal.cpp
+@@ -39,7 +39,7 @@
+ 
+ QString Theme::sequences() const {
+     const auto& c = m_scheme.colours;
+-    return ansi(c.onSurface, 10) + ansi(c.surface, 11) + ansi(c.secondary, 12) + ansi(c.secondary, 17) +
++    return ansi(c.onSurface, 10) + ansi(c.surface, 11) + ansi(c.secondary, 12) + u"\x1b]117\x1b\\\x1b]119\x1b\\"_s +
+            ansi(c.term0, 4, 0) + ansi(c.term1, 4, 1) + ansi(c.term2, 4, 2) + ansi(c.term3, 4, 3) + ansi(c.term4, 4, 4) +
+            ansi(c.term5, 4, 5) + ansi(c.term6, 4, 6) + ansi(c.term7, 4, 7) + ansi(c.term8, 4, 8) + ansi(c.term9, 4, 9) +
+            ansi(c.term10, 4, 10) + ansi(c.term11, 4, 11) + ansi(c.term12, 4, 12) + ansi(c.term13, 4, 13) +

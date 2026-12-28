@@ -1,5 +1,5 @@
 
-{ lib, ... }:
+{ config, lib, ... }:
 
 let
   commonConfig = {
@@ -55,6 +55,17 @@ in
         TIMELINE_LIMIT_QUARTERLY = lib.mkDefault 0;
         TIMELINE_LIMIT_YEARLY    = lib.mkDefault 0;
       };
+
+      containers = lib.mkIf (config.fileSystems ? "/var/lib/nixos-containers") (commonConfig // {
+        SUBVOLUME = "/var/lib/nixos-containers";
+
+        TIMELINE_LIMIT_HOURLY    = lib.mkDefault 3;
+        TIMELINE_LIMIT_DAILY     = lib.mkDefault 3;
+        TIMELINE_LIMIT_WEEKLY    = lib.mkDefault 2;
+        TIMELINE_LIMIT_MONTHLY   = lib.mkDefault 0;
+        TIMELINE_LIMIT_QUARTERLY = lib.mkDefault 0;
+        TIMELINE_LIMIT_YEARLY    = lib.mkDefault 0;
+      });
     };
   };
 }

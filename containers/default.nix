@@ -3,5 +3,6 @@
     ./pihole
     ./searxng
     ./searchix
+    ./miniflux
   ];
 }

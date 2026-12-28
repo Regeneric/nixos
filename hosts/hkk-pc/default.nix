@@ -6,11 +6,15 @@
 {
   imports = [
     ./hardware-configuration.nix
+
     ./admin-password.nix
+    ./audio.nix
+    ./instant-replay.nix
     ./disko.nix
     ./kernel.nix
     ./login-display.nix
     ./pam.nix
+    ./power.nix
     ./ramdisk.nix
     ./rescue.nix
     ./secure-boot.nix
@@ -29,7 +33,7 @@
 
   networking.hostName                 = "hkk-pc";
   boot.initrd.systemd.emergencyAccess = false; 
-  hkk.desktop.environment             = "plasma";
+  hkk.desktop.environment             = "hyprland";
 
   home-manager = {
     useGlobalPkgs   = true;

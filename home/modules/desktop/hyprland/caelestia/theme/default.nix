@@ -27,6 +27,7 @@ in
     ./fonts.nix
     ./gtk.nix
     ./hyprland.nix
+    ./hyprtoolkit.nix
     ./icons.nix
     ./scheme.nix
     ./qt.nix

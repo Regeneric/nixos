@@ -116,6 +116,16 @@ in
                   mountOptions = btrfsOptions;
                 };
 
+                "/@containers" = {
+                  mountpoint   = "/var/lib/nixos-containers";
+                  mountOptions = btrfsOptions;
+                };
+
+                "/@containers_snapshots" = {
+                  mountpoint   = "/var/lib/nixos-containers/.snapshots";
+                  mountOptions = btrfsOptions;
+                };
+
                 # Dedicated subvolume for optional disk swap
                 "/@swap" = {
                   mountpoint   = "/swap";

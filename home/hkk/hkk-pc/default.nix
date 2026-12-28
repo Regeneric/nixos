@@ -2,10 +2,11 @@
   imports = [
     ../base.nix
   
-    ./mouse.nix
     ./wallpaper.nix
 
+    ./caelestia
     ./display
+    ./mouse
     
     ../../modules/shell
   ];

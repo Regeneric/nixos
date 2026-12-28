@@ -16,7 +16,7 @@ let
   applyTerminal = pkgs.writeShellScript "caelestia-terminal" ''
     set -e
 
-    if [[ ! -s "${sequences}" ]]; then
+    if [[ ! -s "${sequences}" ]] || ${pkgs.gnugrep}/bin/grep -aFq $'\033]17;' "${sequences}"; then
       name=$(${cli} scheme get --name)
       exec ${cli} scheme set --name "$name"
     fi

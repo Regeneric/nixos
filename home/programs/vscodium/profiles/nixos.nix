@@ -8,5 +8,6 @@
 
   extensions = with pkgs.nix-vscode-extensions.vscode-marketplace-release; [
     jnoortheen.nix-ide
+    ombratteng.nftables
   ];
 }

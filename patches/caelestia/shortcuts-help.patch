@@ -1,0 +1,157 @@
+--- /dev/null
++++ b/modules/nexus/pages/ShortcutsHelp.qml
+@@ -0,0 +1,90 @@
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++import Caelestia.Config
++import Caelestia.Scheme
++import qs.components
++import qs.components.controls
++import qs.components.containers
++import Quickshell
++import Quickshell.Io
++
++ColumnLayout {
++    id: root
++    required property var nState
++    spacing: Tokens.spacing.medium
++
++    property var entries: []
++    readonly property string query: search.text.trim().toLowerCase()
++
++    FileView {
++        path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/hkk/shortcuts.json"
++        watchChanges: true
++        onFileChanged: reload()
++        onLoaded: root.entries = JSON.parse(text())
++    }
++
++    StyledText {
++        text: "Keyboard shortcuts"
++        font: Tokens.font.title.large
++    }
++    StyledTextField {
++        id: search
++        Layout.fillWidth: true
++        placeholderText: "Search shortcuts..."
++    }
++    StyledListView {
++        id: list
++        Layout.fillWidth: true
++        Layout.fillHeight: true
++        spacing: Tokens.spacing.small
++        clip: true
++        model: root.entries.filter(entry =>
++            (entry.group + " " + entry.key + " " + entry.label).toLowerCase().includes(root.query))
++        delegate: ColumnLayout {
++            id: shortcut
++            required property var modelData
++            required property int index
++            width: list.width - Tokens.padding.large
++            StyledText {
++                visible: shortcut.index === 0 || list.model[shortcut.index - 1]?.group !== shortcut.modelData.group
++                text: shortcut.modelData.group
++                color: Colours.palette.primary
++                font: Tokens.font.title.medium
++                Layout.topMargin: Tokens.padding.medium
++            }
++            RowLayout {
++                id: row
++                Layout.fillWidth: true
++                readonly property var entry: shortcut.modelData
++                StyledText {
++                    Layout.fillWidth: true
++                    text: row.entry.label
++                    font: Tokens.font.body.medium
++                    elide: Text.ElideRight
++                }
++                StyledRect {
++                    radius: Tokens.rounding.small
++                    color: Colours.palette.secondaryContainer
++                    implicitWidth: key.implicitWidth + 2 * Tokens.padding.medium
++                    implicitHeight: key.implicitHeight + 2 * Tokens.padding.small
++                    StyledText {
++                        id: key
++                        anchors.centerIn: parent
++                        text: row.entry.key.replace("mouse:272", "LMB").replace("mouse:273", "RMB")
++                        color: Colours.palette.onSecondaryContainer
++                        font: Tokens.font.body.small
++                    }
++                }
++            }
++        }
++        StyledText {
++            anchors.centerIn: parent
++            visible: list.count === 0
++            text: "No matching shortcuts"
++            color: Colours.palette.onSurfaceVariant
++        }
++        StyledScrollBar.vertical: StyledScrollBar { flickable: list }
++    }
++}
+--- a/modules/nexus/PageRegistry.qml
++++ b/modules/nexus/PageRegistry.qml
+@@ -83,6 +83,13 @@
+             category: "shell"
+         },
+ 
++        {
++            label: Tr.tr("Help"),
++            icon: "keyboard",
++            description: Tr.tr("Keyboard shortcuts"),
++            category: "help"
++        },
++
+         // About
+         {
+             label: Tr.tr("About"),
+--- a/modules/nexus/PageCompRegistry.qml
++++ b/modules/nexus/PageCompRegistry.qml
+@@ -179,6 +179,14 @@
+             }
+         },
+ 
++        Component {
++            StackPage {
++                Component {
++                    ShortcutsHelp {}
++                }
++            }
++        },
++
+         // About
+         Component {
+             StackPage {
+--- a/modules/nexus/WindowFactory.qml
++++ b/modules/nexus/WindowFactory.qml
+@@ -24,6 +24,7 @@
+ 
+         FloatingWindow {
+             id: win
++            property int initialPage: 0
+ 
+             color: Colours.tPalette.surface
+             surfaceFormat.opaque: false
+@@ -49,6 +50,7 @@
+ 
+                 anchors.fill: parent
+                 nState.screen: win.screen
++                nState.currentPageIdx: win.initialPage
+                 nState.isWindow: true
+                 onClose: win.destroy()
+             }
+--- a/daemons/Shortcuts.qml
++++ b/daemons/Shortcuts.qml
+@@ -12,4 +12,10 @@
+     id: root
+ 
++    CustomShortcut {
++        name: "shortcutHelp"
++        description: "Keyboard shortcuts"
++        onPressed: WindowFactory.create(null, { initialPage: PageRegistry.pages.findIndex(p => p.category === "help") })
++    }
++
+     property bool launcherInterrupted
+     readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(Hypr.focusedMonitor)

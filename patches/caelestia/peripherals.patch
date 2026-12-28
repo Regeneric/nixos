@@ -1,0 +1,153 @@
+--- /dev/null
++++ b/services/Peripherals.qml
+@@ -0,0 +1,41 @@
++pragma Singleton
++
++import QtQuick
++import Quickshell
++import Quickshell.Io
++
++Singleton {
++    id: root
++
++    property var levels: ({})
++    property string selected
++    readonly property var names: ({
++        mouse: "Logitech PRO X 2",
++        keyboard: "AULA F87",
++        headphones: "HyperX Cloud Alpha Wireless"
++    })
++    readonly property string tooltip: {
++        const d = levels[selected];
++        if (!d) return "";
++        const percent = d.level >= 0 ? d.level + "%" : "";
++        const status = d.charging ? "Charging " : "";
++        return names[selected] + " · " + (status + percent).trim();
++    }
++
++    FileView {
++        id: file
++        path: "/run/hkk-peripherals/levels.json"
++        watchChanges: true
++        printErrors: false
++        onFileChanged: reload()
++        onLoaded: root.levels = JSON.parse(text())
++        onLoadFailed: root.levels = ({})
++    }
++
++    Timer {
++        interval: 10000
++        running: true
++        repeat: true
++        onTriggered: file.reload()
++    }
++}
+--- /dev/null
++++ b/modules/bar/components/PeripheralIcons.qml
+@@ -0,0 +1,49 @@
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import Caelestia.Config
++import Caelestia.Scheme
++import qs.components
++import qs.services
++
++StyledRect {
++    readonly property alias items: column
++
++    color: Colours.tPalette.surfaceContainer
++    radius: Tokens.rounding.full
++    implicitWidth: Tokens.sizes.bar.innerWidth
++    implicitHeight: column.implicitHeight + 2 * Tokens.padding.medium
++
++    Column {
++        id: column
++        anchors.centerIn: parent
++
++        Repeater {
++            model: ["mouse", "keyboard", "headphones"]
++
++            MaterialIcon {
++                required property string modelData
++                readonly property var device: Peripherals.levels[modelData]
++
++                visible: !!device
++                width: Tokens.sizes.bar.innerWidth
++                horizontalAlignment: Text.AlignHCenter
++                topPadding: Tokens.spacing.extraSmall
++                bottomPadding: topPadding
++                text: modelData
++                color: device?.charging ? Colours.palette.primary
++                     : device?.level < 20 ? Colours.palette.error : Colours.palette.secondary
++
++                MaterialIcon {
++                    anchors.right: parent.right
++                    anchors.bottom: parent.bottom
++                    visible: parent.device?.charging ?? false
++                    text: "bolt"
++                    color: Colours.palette.primary
++                    scale: 0.65
++                    transformOrigin: Item.BottomRight
++                }
++            }
++        }
++    }
++}
+--- a/modules/bar/Bar.qml
++++ b/modules/bar/Bar.qml
+@@ -45,5 +45,14 @@
+         const top = ch.y;
+ 
+-        if (id === "statusIcons" && Config.bar.popouts.statusIcons) {
++        if (id === "peripherals") {
++            const items = (ch.item as PeripheralIcons).items;
++            const icon = items.childAt(items.width / 2, mapToItem(items, 0, y).y);
++            if (icon) {
++                Peripherals.selected = icon.modelData;
++                popouts.currentName = "peripheral";
++                popouts.currentCenter = icon.mapToItem(root, 0, icon.height / 2).y;
++            }
++            popouts.hasCurrent = !!icon;
++        } else if (id === "statusIcons" && Config.bar.popouts.statusIcons) {
+             const items = (ch.item as StatusIcons).items;
+             const icon = items.childAt(items.width / 2, mapToItem(items, 0, y).y);
+@@ -111,5 +120,11 @@
+ 
+         model: ScriptModel {
+-            values: root.Config.bar.entries.values.filter(e => e.enabled)
++            values: {
++                const entries = root.Config.bar.entries.values.filter(e => e.enabled);
++                const i = entries.findIndex(e => e.id === "statusIcons");
++                if (i >= 0 && Object.keys(Peripherals.levels).length)
++                    entries.splice(i, 0, { id: "peripherals", enabled: true });
++                return entries;
++            }
+         }
+ 
+@@ -165,4 +180,10 @@
+                         objectName: "taskbarClock"
+                     }
++                }
++            }
++            DelegateChoice {
++                roleValue: "peripherals"
++                delegate: EntryWrapper {
++                    PeripheralIcons {}
+                 }
+             }
+--- a/modules/bar/popouts/Content.qml
++++ b/modules/bar/popouts/Content.qml
+@@ -104,4 +104,12 @@
+ 
+         Popout {
++            name: "peripheral"
++            sourceComponent: StyledText {
++                text: Peripherals.tooltip
++                font: Tokens.font.body.medium
++            }
++        }
++
++        Popout {
+             name: "battery"
+             sourceComponent: Battery {}

@@ -6,7 +6,10 @@ let
   patchesDir = ../../../../../patches/caelestia;
 
   library = caelestiaShell.inputs.caelestia-lib.packages.${system}.default.overrideAttrs (old: {
-    patches = (old.patches or []) ++ [ (patchesDir + "/wallpaper-lib.patch") ];
+    patches = (old.patches or []) ++ [
+      (patchesDir + "/wallpaper-lib.patch")
+      (patchesDir + "/terminal-selection.patch")
+    ];
   });
 
   cli = (options.programs.caelestia.cli.package.default.override {

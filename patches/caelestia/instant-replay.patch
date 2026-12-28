@@ -1,0 +1,253 @@
+--- /dev/null
++++ b/services/Replay.qml
+@@ -0,0 +1,48 @@
++pragma Singleton
++
++import QtQuick
++import Quickshell
++import Quickshell.Io
++
++Singleton {
++    id: root
++
++    property var config: ({})
++    property var state: ({})
++    property bool online: false
++    readonly property var durations: Array.from(new Set(Object.values(config.shortcuts?.save ?? {}))).sort((a, b) => a - b)
++
++    function send(action, value) {
++        const cmd = ["hkk-replay", action];
++        if (value !== undefined)
++            cmd.push(String(value));
++        Quickshell.execDetached(cmd);
++    }
++
++    FileView {
++        path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/hkk/instant-replay.json"
++        watchChanges: true
++        onFileChanged: reload()
++        onLoaded: root.config = JSON.parse(text())
++    }
++
++    FileView {
++        id: status
++        path: Quickshell.env("XDG_RUNTIME_DIR") + "/hkk-replay/state.json"
++        watchChanges: true
++        printErrors: false
++        onFileChanged: reload()
++        onLoaded: {
++            root.state = JSON.parse(text());
++            root.online = true;
++        }
++        onLoadFailed: root.online = false
++    }
++
++    Timer {
++        interval: 2000
++        repeat: true
++        running: !root.online
++        onTriggered: status.reload()
++    }
++}
+--- /dev/null
++++ b/modules/utilities/cards/InstantReplay.qml
+@@ -0,0 +1,134 @@
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++import Caelestia.Config
++import Caelestia.Scheme
++import qs.components
++import qs.components.controls
++import qs.services
++
++StyledRect {
++    id: root
++
++    required property var props
++    required property ScreenState screenState
++    readonly property real nonAnimHeight: layout.implicitHeight + 2 * Tokens.padding.large
++    readonly property bool ready: Replay.online && !!Replay.state.ready
++    readonly property bool recording: ready && !!Replay.state.recording
++    property int elapsed: 0
++
++    function tick(): void {
++        elapsed = recording ? Math.max(0, Math.floor(Date.now() / 1000) - Replay.state.recording[1]) : 0;
++    }
++
++    implicitHeight: nonAnimHeight
++    radius: Tokens.rounding.large
++    color: Colours.tPalette.surfaceContainer
++
++    Timer {
++        running: root.recording && root.screenState.utilities
++        interval: 1000
++        triggeredOnStart: true
++        repeat: true
++        onTriggered: root.tick()
++    }
++
++    ColumnLayout {
++        id: layout
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.top: parent.top
++        anchors.margins: Tokens.padding.large
++        spacing: Tokens.spacing.medium
++
++        RowLayout {
++            spacing: Tokens.spacing.medium
++
++            StyledRect {
++                implicitWidth: implicitHeight
++                implicitHeight: icon.implicitHeight + Tokens.padding.large
++                radius: Tokens.rounding.full
++                color: root.ready ? Colours.palette.secondary : Colours.palette.secondaryContainer
++                MaterialIcon {
++                    id: icon
++                    anchors.centerIn: parent
++                    text: "history"
++                    fontStyle: Tokens.font.icon.large
++                    color: root.ready ? Colours.palette.onSecondary : Colours.palette.onSecondaryContainer
++                }
++            }
++
++            ColumnLayout {
++                Layout.fillWidth: true
++                spacing: 0
++                StyledText {
++                    text: "Instant Replay"
++                    font: Tokens.font.body.medium
++                }
++                StyledText {
++                    Layout.fillWidth: true
++                    font: Tokens.font.body.small
++                    color: Colours.palette.onSurfaceVariant
++                    elide: Text.ElideRight
++                    text: !Replay.online ? "Service offline" : Replay.state.error ? "Error · " + Replay.state.error
++                        : Replay.state.saving ? "Saving..." : root.ready ? "Buffering · " + Replay.config.buffer?.duration + "s"
++                        : Replay.state.enabled ? "Starting..." : "Disabled"
++                }
++            }
++
++            StyledSwitch {
++                disabled: !Replay.online
++                checked: !!Replay.state.enabled
++                onToggled: Replay.send("toggle")
++            }
++        }
++
++        GridLayout {
++            columns: 3
++            Layout.fillWidth: true
++            rowSpacing: Tokens.spacing.small
++            columnSpacing: Tokens.spacing.small
++            Repeater {
++                model: Replay.durations
++                TextButton {
++                    required property int modelData
++                    Layout.fillWidth: true
++                    text: modelData + " sec"
++                    disabled: !root.ready || !!Replay.state.saving
++                    onClicked: Replay.send("save", modelData)
++                }
++            }
++        }
++
++        RowLayout {
++            visible: !!Replay.config.audio?.microphone
++            MaterialIcon { text: "mic" }
++            StyledText {
++                Layout.fillWidth: true
++                text: Replay.state.mic == null && root.ready ? "Mic · system control" : "Microphone"
++                font: Tokens.font.body.medium
++            }
++            StyledSwitch {
++                visible: root.ready && Replay.state.mic != null
++                checked: !!Replay.state.mic
++                onToggled: Replay.send("mic")
++            }
++        }
++
++        TextButton {
++            Layout.fillWidth: true
++            disabled: !root.ready
++            text: root.recording
++                ? "Stop recording · " + Math.floor(root.elapsed / 60) + ":" + String(root.elapsed % 60).padStart(2, "0")
++                : "Start recording"
++            onClicked: Replay.send("record")
++        }
++
++        RecordingList {
++            Layout.fillWidth: true
++            props: root.props
++            screenState: root.screenState
++        }
++    }
++}
+--- a/modules/utilities/Content.qml
++++ b/modules/utilities/Content.qml
+@@ -16,7 +16,7 @@
+     required property matrix4x4 deformMatrix
+ 
+     readonly property int enabledCards: (idleInhibit.active ? 1 : 0) + (record.active ? 1 : 0) + (toggles.active ? 1 : 0)
+-    readonly property real nonAnimHeight: ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0) + ((record.item as Record)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
++    readonly property real nonAnimHeight: ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0) + ((record.item as InstantReplay)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
+ 
+     implicitWidth: layout.implicitWidth
+     implicitHeight: layout.implicitHeight
+@@ -47,7 +47,7 @@
+             visible: active
+             z: 1
+ 
+-            sourceComponent: Record {
++            sourceComponent: InstantReplay {
+                 objectName: "utilitiesScreenRecorder"
+ 
+                 props: root.props
+--- a/modules/utilities/cards/RecordingList.qml
++++ b/modules/utilities/cards/RecordingList.qml
+@@ -11,6 +11,7 @@
+ import qs.components
+ import qs.components.containers
+ import qs.components.controls
++import qs.services
+ 
+ ColumnLayout {
+     id: root
+@@ -55,8 +56,8 @@
+         id: list
+ 
+         model: FileSystemModel {
+-            path: LibConfig.recordingsDir
+-            nameFilters: ["recording_*.mp4"]
++            path: Replay.config.directory ?? LibConfig.recordingsDir
++            nameFilters: ["*_????-??-??_??-??-??-??????.mkv", "*_????-??-??_??-??-??-??????.mp4"]
+             sortReverse: true
+         }
+ 
+--- a/modules/nexus/pages/panels/UtilitiesPanel.qml
++++ b/modules/nexus/pages/panels/UtilitiesPanel.qml
+@@ -73,8 +73,8 @@
+         }
+ 
+         ToggleRow {
+-            text: Tr.tr("Screen recorder")
+-            subtext: Tr.tr("Show the screen recorder card")
++            text: Tr.tr("Instant Replay")
++            subtext: Tr.tr("Show the Instant Replay card")
+             checked: Config.utilities.cards.recorder
+             onToggled: GlobalConfig.utilities.cards.recorder = checked
+         }
+--- a/modules/lock/Lock.qml
++++ b/modules/lock/Lock.qml
+@@ -34,6 +34,8 @@
+ 
+     Connections {
+         function onLockRequested(): void {
++            if (Replay.config.stopOnLock)
++                Replay.send("lock");
+             lock.locked = true;
+             Qt.callLater(() => SessionManager.locked = lock.locked);
+         }

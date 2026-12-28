@@ -43,17 +43,18 @@
     ];
 
     config.programs = {
-      git.enable       = lib.mkDefault true;
-      vim.enable       = lib.mkDefault true;
+      brave.enable     = lib.mkDefault true;    # brave.nix
       btop.enable      = lib.mkDefault true;
+      fastfetch.enable = lib.mkDefault true;    # fastfetch.nix
+      git.enable       = lib.mkDefault true;
       htop.enable      = lib.mkDefault true;
       jq.enable        = lib.mkDefault true;
-      fastfetch.enable = lib.mkDefault true;    # fastfetch.nix
-      vesktop.enable   = lib.mkDefault true;    # discord.nix
-      brave.enable     = lib.mkDefault true;    # brave.nix
-      obsidian.enable  = lib.mkDefault true;    # obsidian/default.nix
-      vscodium.enable  = lib.mkDefault true;
       mangohud.enable  = lib.mkDefault true;
+      mpv.enable       = lib.mkDefault true;    # mpv.nix
+      obsidian.enable  = lib.mkDefault true;    # obsidian/default.nix
+      vesktop.enable   = lib.mkDefault true;    # discord.nix
+      vim.enable       = lib.mkDefault true;
+      vscodium.enable  = lib.mkDefault true;
     };
   };
 

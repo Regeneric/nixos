@@ -16,7 +16,7 @@ in
 
     wayland.windowManager.hyprland.extraLuaFiles."caelestia.scheme" = lib.mkIf enabled {
       content  = ./scheme.lua;
-      autoLoad = false;
+      autoLoad = true;
     };
 
     wayland.windowManager.hyprland.settings = lib.mkIf enabled {

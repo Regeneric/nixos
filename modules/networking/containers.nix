@@ -4,6 +4,7 @@ let
   names = [
     "searxng"
     "searchix"
+    "miniflux"
   ];
 
   enabled = name: config.networking.${name}.enable or false;

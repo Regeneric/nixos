@@ -6,12 +6,19 @@ let
 in
 {
   imports = [
+    ./help.nix
+    ./instant-replay.nix
     ./keybinds.nix
     ./lock.nix
     ./package.nix
 
     ./theme
   ];
+
+  xdg.configFile."mpv/scripts/caelestia.lua" =
+    lib.mkIf (config.programs.caelestia.enable && config.programs.mpv.enable) {
+      source = ./theme/mpv.lua;
+    };
 
   programs.caelestia = lib.mkIf hypr.enable {
     enable     = lib.mkDefault true;
@@ -26,6 +33,7 @@ in
       apps = {
         terminal = lib.mkDefault [ desktop.terminal ];
         explorer = lib.mkDefault [ desktop.fileManager ];
+        playback = lib.mkDefault [ (if config.programs.mpv.enable then "mpv" else "xdg-open") ];
       };
 
       idle = {

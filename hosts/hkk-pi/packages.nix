@@ -16,6 +16,7 @@
 
     programs = {
       mangohud.enable = false;
+      mpv.enable      = false;
     };
   };
 }
