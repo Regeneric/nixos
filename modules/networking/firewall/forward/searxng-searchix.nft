@@ -1,0 +1,3 @@
+# Allow SearXNG to reach Searchix and permit only replies in reverse.
+iifname "ve-searxng" oifname "ve-searchix" ip saddr @searxng@ ip daddr @searchix@ tcp dport @port@ ct direction original counter accept
+iifname "ve-searchix" oifname "ve-searxng" ip saddr @searchix@ ip daddr @searxng@ tcp sport @port@ ct direction reply ct state established counter accept

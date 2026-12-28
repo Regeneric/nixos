@@ -1,0 +1,25 @@
+chain output {
+    type filter hook output priority filter; policy drop;
+
+    # Allow local communication with nginx.
+    oifname "lo" accept
+
+    # Allow replies and related traffic.
+    ct state established,related accept
+
+    # Allow DNS exclusively through the host resolver.
+    oifname "eth0" ip daddr @dnsAddress@ meta l4proto { tcp, udp } th dport 53 counter accept
+
+    # Block private, shared, loopback and link-local destinations.
+    ip daddr {
+        10.0.0.0/8,
+        100.64.0.0/10,
+        127.0.0.0/8,
+        169.254.0.0/16,
+        172.16.0.0/12,
+        192.168.0.0/16
+    } counter drop
+
+    # Allow outbound IPv4 HTTPS for index updates.
+    oifname "eth0" meta nfproto ipv4 tcp dport 443 counter accept
+}

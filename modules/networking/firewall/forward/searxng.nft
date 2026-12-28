@@ -1,6 +1,8 @@
 chain forward {
     type filter hook forward priority -10; policy accept;
 
+    @linkRules@
+
     # Allow replies to connections initiated by SearXNG.
     oifname "ve-searxng" ct state established,related accept
 

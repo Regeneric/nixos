@@ -11,7 +11,6 @@
     ./kernel.nix
     ./login-display.nix
     ./pam.nix
-    ./pihole.nix
     ./ramdisk.nix
     ./rescue.nix
     ./secure-boot.nix
@@ -22,6 +21,8 @@
     ./udev.nix
     ./udisks.nix
     ./virtualisation.nix
+
+    ./containers
 
     ../../modules
   ];

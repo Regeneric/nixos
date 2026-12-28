@@ -1,0 +1,27 @@
+chain forward {
+    type filter hook forward priority -10; policy accept;
+
+    @linkRules@
+
+    # Allow replies to connections initiated by Searchix.
+    oifname "ve-searchix" ct state established,related accept
+
+    # Block forwarded connections to Searchix.
+    oifname "ve-searchix" counter drop
+
+    # Block private, shared, loopback and link-local destinations.
+    iifname "ve-searchix" ip daddr {
+        10.0.0.0/8,
+        100.64.0.0/10,
+        127.0.0.0/8,
+        169.254.0.0/16,
+        172.16.0.0/12,
+        192.168.0.0/16
+    } counter drop
+
+    # Allow outbound IPv4 HTTPS from the container.
+    iifname "ve-searchix" ip saddr @localAddress@ tcp dport 443 counter accept
+
+    # Block all other traffic forwarded from Searchix.
+    iifname "ve-searchix" counter drop
+}

@@ -9,7 +9,7 @@ in
 {
   config = lib.mkIf cfg.enable {
     sops.secrets."pihole/password" = {
-      sopsFile = ../../../secrets/common.yaml;
+      sopsFile = ../../secrets/common.yaml;
       owner    = "root";
       group    = "root";
       mode     = "0400";

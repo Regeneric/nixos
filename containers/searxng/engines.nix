@@ -1,5 +1,9 @@
+searchix:
 { lib, ... }:
 
+let
+  searchixURL = if searchix == null then "https://searchix.ovh" else searchix.baseURL;
+in
 {
   services.searx.settings.use_default_settings.engines.keep_only = lib.mkDefault [
     # General
@@ -65,9 +69,9 @@
       engine     = "xpath";
       shortcut   = "nix";
       categories = [ "it" ];
-      disabled   = true;
+      disabled   = true;    # !nix
 
-      search_url    = "https://searchix.ovh/?query={query}&page={pageno}";
+      search_url    = "${searchixURL}/?query={query}&page={pageno}";
       paging        = true;
       results_xpath = "//div[@id='results']/table/tbody/tr";
       url_xpath     = "./td[1]/a/@href";

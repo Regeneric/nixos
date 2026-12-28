@@ -7,8 +7,8 @@ let
   piholeEnabled = config.networking.pihole.enable;
   piholeAddress = config.containers.pihole.localAddress;
 
-  searxngEnabled     = config.networking.searxng.enable or false;
-  searxngHostAddress = config.containers.searxng.hostAddress;
+  clients   = import ./containers.nix { inherit config lib; };
+  listeners = map (client: client.hostAddress) (lib.attrValues clients);
 in
 {
   networking.networkmanager = lib.mkIf piholeEnabled {
@@ -32,7 +32,7 @@ in
       ReadEtcHosts       = lib.mkDefault true;
       FallbackDNS        = lib.mkDefault (if piholeEnabled then "" else "1.1.1.1");
 
-      DNSStubListenerExtra = lib.mkIf searxngEnabled [ searxngHostAddress ];
+      DNSStubListenerExtra = lib.mkIf (listeners != []) listeners;
     };
 
     dnsDelegates = lib.mkIf vpnEnabled {
@@ -77,8 +77,8 @@ in
 
   assertions = [
     {
-      assertion = !searxngEnabled || config.services.resolved.enable;
-      message   = "SearXNG requires systemd-resolved on the host.";
+      assertion = listeners == [] || config.services.resolved.enable;
+      message   = "Container DNS requires systemd-resolved on the host.";
     }
   ];
 }

@@ -3,11 +3,10 @@
 {
   imports = [
     ./dns.nix
-  
+
     ./acme
     ./firewall
-    ./pihole
-    ./searxng
+    ../../containers
     ./vpn-ipsec
   ];
 

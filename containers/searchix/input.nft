@@ -1,0 +1,2 @@
+# Allow web access from the host and, when enabled, SearXNG.
+iifname "eth0" ip saddr { @clients@ } ip daddr @localAddress@ tcp dport @port@ counter accept

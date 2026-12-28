@@ -10,6 +10,9 @@ chain output {
     # Allow DNS queries exclusively to the configured resolver.
     ip daddr @dnsAddress@ meta l4proto { tcp, udp } th dport 53 counter accept
 
+    # Allow access to the local Searchix instance.
+    @ifSearchix@oifname "eth0" ip daddr @searchixAddress@ tcp dport @searchixPort@ counter accept
+
     # Block access to private and link-local IPv4 networks.
     ip daddr {
         10.0.0.0/8,

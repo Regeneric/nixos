@@ -1,0 +1,2 @@
+iifname "@bridge@" ether saddr @mac@ udp sport 68 udp dport 67 accept
+iifname "@bridge@" ether saddr @mac@ ip saddr @guestIP@ ip daddr @hostIP@ meta l4proto { tcp, udp } th dport 53 accept

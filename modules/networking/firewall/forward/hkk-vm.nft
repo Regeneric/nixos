@@ -1,0 +1,3 @@
+@ifHostPiHole@iifname "@bridge@" ether saddr @mac@ ip saddr @guestIP@ udp dport { 53, 853 } reject
+@ifHostPiHole@iifname "@bridge@" ether saddr @mac@ ip saddr @guestIP@ tcp dport @tcpPorts@ reject
+iifname "@bridge@" ether saddr @mac@ ip saddr @guestIP@ accept
