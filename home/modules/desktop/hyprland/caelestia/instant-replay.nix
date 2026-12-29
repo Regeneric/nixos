@@ -7,7 +7,7 @@ in
 {
   config = lib.mkIf (config.programs.caelestia.enable && (cfg.enable or false)) {
     programs.caelestia = {
-      settings.utilities.cards.recorder = true;
+      settings.utilities.cards.recorder = lib.mkDefault true;
       extraShellPatches = [
         ../../../../../patches/caelestia/instant-replay.patch
       ];

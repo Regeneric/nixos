@@ -2,6 +2,7 @@
 
 {
   imports = [
+    ./animations.nix
     ./decorations.nix
     ./layerrules.nix
     ./polkit.nix

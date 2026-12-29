@@ -1,6 +1,7 @@
 {
   imports = [
     ./cards.nix
+    ./containers.nix
   ];
 
   programs.caelestia = {

@@ -26,13 +26,25 @@ let
     "SUPER + comma" = shortcut "Toggle window group"
       "hl.dsp.group.toggle()";
 
-    "CTRL + ALT + Tab" = shortcut "Next window in group"
+    "SUPER + Tab" = shortcut "Next window in group"
       "hl.dsp.group.next()";
 
-    "CTRL + ALT + SHIFT + Tab" = shortcut "Previous window in group"
+    "SUPER + SHIFT + Tab" = shortcut "Previous window in group"
       "hl.dsp.group.prev()";
 
-    "SUPER + SHIFT + U" = shortcut "Remove window from group"
+    "SUPER + ALT + Left" = shortcut "Add window to group on the left"
+      ''hl.dsp.window.move({ into_group = "l" })'';
+
+    "SUPER + ALT + Right" = shortcut "Add window to group on the right"
+      ''hl.dsp.window.move({ into_group = "r" })'';
+
+    "SUPER + ALT + Up" = shortcut "Add window to group above"
+      ''hl.dsp.window.move({ into_group = "u" })'';
+
+    "SUPER + ALT + Down" = shortcut "Add window to group below"
+      ''hl.dsp.window.move({ into_group = "d" })'';
+
+    "SUPER + SHIFT + comma" = shortcut "Remove window from group"
       "hl.dsp.window.move({ out_of_group = true })";
 
     "SUPER + T" = workspace "Send window to special workspace"

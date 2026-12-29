@@ -28,6 +28,35 @@ in
           inactive_border = rgba "onSurfaceVariant" "11";
         };
 
+        group = {
+          col = {
+            border_active          = rgba "primary" "e6";
+            border_inactive        = rgba "onSurfaceVariant" "11";
+            border_locked_active   = rgba "primary" "e6";
+            border_locked_inactive = rgba "onSurfaceVariant" "11";
+          };
+
+          groupbar = {
+            font_family               = lib.mkDefault (builtins.head config.fonts.fontconfig.defaultFonts.monospace);
+            font_size                 = lib.mkDefault 15;
+            gradients                 = lib.mkDefault true;
+            gradient_round_only_edges = lib.mkDefault false;
+            gradient_rounding         = lib.mkDefault 5;
+            height                    = lib.mkDefault 25;
+            indicator_height          = lib.mkDefault 0;
+            gaps_in                   = lib.mkDefault 3;
+            gaps_out                  = lib.mkDefault 3;
+            text_color                = rgba "onPrimary" "ff";
+
+            col = {
+              active          = rgba "primary" "d4";
+              inactive        = rgba "outline" "d4";
+              locked_active   = rgba "primary" "d4";
+              locked_inactive = rgba "secondary" "d4";
+            };
+          };
+        };
+
         decoration.shadow.color = rgba "inversePrimary" "10";
       };
     };
