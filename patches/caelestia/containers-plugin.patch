@@ -1,0 +1,10 @@
+--- a/plugin/src/Caelestia/Config/utilitiesconfig.hpp
++++ b/plugin/src/Caelestia/Config/utilitiesconfig.hpp
+@@ -54,6 +54,7 @@
+     CONFIG_NODE(UtilitiesCards, settings::ObjectNode)
+ 
+     CONFIG_PROPERTY(bool, keepAwake, true)
++    CONFIG_PROPERTY(bool, containers, false)
+     CONFIG_PROPERTY(bool, recorder, true)
+     CONFIG_PROPERTY(bool, quickToggles, true)
+ };

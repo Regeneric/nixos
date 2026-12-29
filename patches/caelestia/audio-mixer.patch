@@ -1,0 +1,180 @@
+--- a/modules/bar/popouts/AudioPopout.qml
++++ b/modules/bar/popouts/AudioPopout.qml
+@@ -3,6 +3,7 @@
+ import QtQuick
+ import QtQuick.Controls
+ import QtQuick.Layouts
++import Quickshell
+ import Quickshell.Services.Pipewire
+ import Caelestia.Config
+ import Caelestia.I18n
+@@ -10,6 +11,7 @@
+ import qs.components
+ import qs.components.controls
+ import qs.services
++import qs.utils
+ 
+ Item {
+     id: root
+@@ -104,6 +106,161 @@
+         }
+ 
+         IconTextButton {
++            id: mixer
++
++            property bool expanded: false
++
++            Layout.fillWidth: true
++            Layout.topMargin: Tokens.spacing.medium
++            inactiveColour: Colours.palette.primaryContainer
++            inactiveOnColour: Colours.palette.onPrimaryContainer
++            verticalPadding: Tokens.padding.extraSmall
++            text: Tr.tr("Audio mixer")
++            icon: expanded ? "expand_less" : "expand_more"
++            onClicked: expanded = !expanded
++        }
++
++        ListView {
++            id: streams
++
++            Layout.fillWidth: true
++            implicitHeight: mixer.expanded ? (count ? Math.min(contentHeight, 200) : 36) : 0
++            visible: implicitHeight > 0
++            clip: true
++            spacing: Tokens.spacing.small
++            boundsBehavior: Flickable.StopAtBounds
++            readonly property var playback: Audio.streams.filter(node => node?.isSink)
++            model: ScriptModel { values: streams.playback }
++
++            function title(node: PwNode): string {
++                const app = Audio.getStreamName(node);
++                for (const key of ["media.title", "media.name"]) {
++                    const value = String(node?.properties[key] ?? "").trim();
++                    if (value && value.toLowerCase() !== app.toLowerCase() && !/^(playback|audio stream|audio)$/i.test(value))
++                        return app + " - " + value;
++                }
++                return app;
++            }
++
++            function label(node: PwNode): string {
++                const name = title(node);
++                const same = playback.filter(n => title(n) === name);
++                const index = same.indexOf(node);
++                return same.length > 1 && index >= 0 ? name + " #" + (index + 1) : name;
++            }
++
++            Behavior on implicitHeight { Anim {} }
++            StyledScrollBar.vertical: StyledScrollBar { flickable: streams }
++
++            StyledText {
++                anchors.centerIn: parent
++                visible: streams.count === 0
++                text: Tr.tr("No apps playing audio")
++                color: Colours.palette.onSurfaceVariant
++                font: Tokens.font.body.small
++            }
++
++            delegate: RowLayout {
++                id: row
++
++                required property PwNode modelData
++                readonly property bool muted: Audio.getStreamMuted(modelData)
++                readonly property real volume: Audio.getStreamVolume(modelData)
++                readonly property string app: Audio.getStreamName(modelData)
++
++                PwNodePeakMonitor {
++                    id: meter
++                    enabled: mixer.expanded && row.visible && !row.muted && row.volume > 0
++                             && row.y + row.height > streams.contentY
++                             && row.y < streams.contentY + streams.height
++                    node: enabled ? row.modelData : null
++                }
++
++                width: streams.width - Tokens.padding.medium
++                spacing: Tokens.spacing.small
++
++                MaterialIcon {
++                    text: {
++                        const props = row.modelData?.properties ?? {};
++                        const app = row.app.toLowerCase();
++                        const fallback = app === "brave" ? "web" : app === "vesktop" ? "chat" : "music_note";
++                        for (const name of [props["application.id"], props["application.icon-name"], app, props["application.process.binary"]]) {
++                            const icon = name && Icons.getAppCategoryIcon(name, "");
++                            if (icon)
++                                return icon;
++                        }
++                        return fallback;
++                    }
++                }
++
++                ColumnLayout {
++                    Layout.fillWidth: true
++                    spacing: Tokens.spacing.small
++
++                    RowLayout {
++                        Layout.fillWidth: true
++
++                        StyledText {
++                            Layout.fillWidth: true
++                            elide: Text.ElideRight
++                            text: streams.label(row.modelData)
++                            font: Tokens.font.body.small
++                        }
++
++                        Rectangle {
++                            id: track
++
++                            implicitWidth: 48
++                            implicitHeight: 5
++                            radius: height / 2
++                            color: Colours.palette.surfaceContainerHighest
++
++                            Rectangle {
++                                height: track.height
++                                radius: track.radius
++                                color: Colours.palette.primary
++                                width: track.width * Math.min(1, meter.peak)
++
++                                Behavior on width { SmoothedAnimation { velocity: 320 } }
++                            }
++                        }
++
++                        StyledText {
++                            text: Math.round(row.volume * 100) + "%"
++                            font: Tokens.font.body.small
++                        }
++                    }
++
++                    StyledSlider {
++                        Layout.fillWidth: true
++                        implicitHeight: Tokens.padding.medium * 2
++                        value: row.volume
++                        enabled: !row.muted
++                        onInteraction: value => Audio.setStreamVolume(row.modelData, value)
++
++                        MouseArea {
++                            anchors.fill: parent
++                            acceptedButtons: Qt.NoButton
++                            z: 1
++
++                            onWheel: event => {
++                                const steps = event.angleDelta.y / 120;
++                                event.accepted = steps !== 0;
++                                if (steps && !row.muted)
++                                    Audio.setStreamVolume(row.modelData, row.volume + steps * GlobalConfig.services.audioIncrement);
++                            }
++                        }
++                    }
++                }
++
++                IconButton {
++                    type: IconButton.Tonal
++                    icon: Icons.getVolumeIcon(row.volume, row.muted)
++                    onClicked: Audio.setStreamMuted(row.modelData, !row.muted)
++                }
++            }
++        }
++        IconTextButton {
+             Layout.fillWidth: true
+             Layout.topMargin: Tokens.spacing.medium
+             inactiveColour: Colours.palette.primaryContainer

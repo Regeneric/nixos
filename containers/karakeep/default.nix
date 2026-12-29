@@ -33,6 +33,7 @@ in
         ];
 
         networking.nameservers = [ hostAddress ];
+        systemd.services.nscd.environment.NSNCD_IGNORE_HOSTS = "true";
       };
     };
   };

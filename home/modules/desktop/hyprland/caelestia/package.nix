@@ -4,6 +4,7 @@ let
   system     = pkgs.stdenv.hostPlatform.system;
   cfg        = config.programs.caelestia;
   patchesDir = ../../../../../patches/caelestia;
+  qsAssets   = "${caelestiaShell.inputs.quickshell}/assets";
 
   library = caelestiaShell.inputs.caelestia-lib.packages.${system}.default.overrideAttrs (old: {
     patches = (old.patches or []) ++ [
@@ -48,6 +49,12 @@ in
       default = [];
       description = "Additional patches for the Caelestia shell.";
     };
+  };
+
+  # XDG Portals work but without those links they report errors
+  config.xdg.dataFile = lib.mkIf cfg.enable {
+    "applications/org.quickshell.desktop".source = "${qsAssets}/org.quickshell.desktop";
+    "icons/hicolor/scalable/apps/org.quickshell.svg".source = "${qsAssets}/quickshell.svg";
   };
 
   config.programs.caelestia = lib.mkIf cfg.enable {

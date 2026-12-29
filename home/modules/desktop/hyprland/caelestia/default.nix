@@ -6,13 +6,17 @@ let
 in
 {
   imports = [
+    ./audio-mixer.nix
     ./caps-lock-dot.nix
+    ./clipboard.nix
     ./containers.nix
     ./help.nix
     ./instant-replay.nix
     ./keybinds.nix
     ./lock.nix
+    ./night-light.nix
     ./package.nix
+    ./paired-workspaces.nix
     ./peripherals.nix
 
     ./game-mode

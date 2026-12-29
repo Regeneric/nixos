@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 
 {
   hardware.bluetooth = {
@@ -10,5 +10,10 @@
         ControllerMode = lib.mkDefault "dual";
       };
     };
+  };
+
+  systemd.user.services.mpris-proxy = lib.mkIf config.hardware.bluetooth.enable {
+    wantedBy = [ "graphical-session.target" ];
+    partOf   = [ "graphical-session.target" ];
   };
 }

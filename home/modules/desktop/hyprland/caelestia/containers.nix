@@ -32,7 +32,12 @@ in
   options.programs.caelestia.containers.enable = lib.mkEnableOption "the local containers card in Caelestia";
 
   config.programs.caelestia = lib.mkIf (cfg.enable && cfg.containers.enable) {
-    settings.utilities.cards.keepAwake = lib.mkDefault true;
+    settings.utilities.cards = {
+      keepAwake  = lib.mkDefault false;
+      containers = lib.mkDefault true;
+    };
+
+    extraPluginPatches = [ ../../../../../patches/caelestia/containers-plugin.patch ];
 
     extraShellPatches = lib.mkAfter [
       (pkgs.replaceVars ../../../../../patches/caelestia/containers.patch {

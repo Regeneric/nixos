@@ -1,4 +1,8 @@
 {
+  imports = [
+    ./cards.nix
+  ];
+
   programs.caelestia = {
     # Use Vulkan instead of OpenGL
     systemd.environment = [ "QSG_RHI_BACKEND=vulkan" ];

@@ -11,6 +11,7 @@ in
   config = lib.mkIf hypr.enable {
     wayland.windowManager.hyprland.settings = {
       config.cursor.default_monitor = left;
+      config.render.cm_auto_hdr     = 0;
 
       monitor = [
         {
@@ -19,7 +20,7 @@ in
           position  = "0x0";
           scale     = 1;
           transform = 0;
-          cm        = "wide";
+          cm        = "srgb";
           bitdepth  = 8;
           sdr_eotf  = "gamma22";
           vrr       = 2;

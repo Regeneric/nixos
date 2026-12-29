@@ -5,38 +5,44 @@
  
 -    readonly property int enabledCards: (idleInhibit.active ? 1 : 0) + (record.active ? 1 : 0) + (toggles.active ? 1 : 0)
 -    readonly property real nonAnimHeight: ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0) + ((record.item as @recorder@)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
-+    readonly property int enabledCards: (containers.active ? 1 : 0) + (record.active ? 1 : 0) + (toggles.active ? 1 : 0)
-+    readonly property real nonAnimHeight: ((containers.item as Containers)?.nonAnimHeight ?? 0) + ((record.item as @recorder@)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
++    readonly property int enabledCards: (idleInhibit.active ? 1 : 0) + (containers.active ? 1 : 0) + (record.active ? 1 : 0) + (toggles.active ? 1 : 0)
++    readonly property real nonAnimHeight: ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0) + ((containers.item as Containers)?.nonAnimHeight ?? 0) + ((record.item as @recorder@)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
  
      implicitWidth: layout.implicitWidth
-@@ -29,5 +29,5 @@
+@@ -39,6 +39,19 @@
+             }
+         }
  
-         Loader {
--            id: idleInhibit
++        Loader {
 +            id: containers
- 
-             Layout.fillWidth: true
-@@ -35,6 +35,7 @@
-             visible: active
- 
--            sourceComponent: IdleInhibit {
--                objectName: "utilitiesKeepAwake"
++
++            Layout.fillWidth: true
++            active: Config.utilities.cards.containers
++            visible: active
++
 +            sourceComponent: Containers {
 +                objectName: "utilitiesContainers"
 +                screenState: root.screenState
-             }
-         }
++            }
++        }
++
+         Loader {
+             id: record
+ 
 --- a/modules/nexus/pages/panels/UtilitiesPanel.qml
 +++ b/modules/nexus/pages/panels/UtilitiesPanel.qml
-@@ -67,6 +67,6 @@
-         ToggleRow {
-             first: true
--            text: Tr.tr("Keep awake")
--            subtext: Tr.tr("Show the idle inhibitor card")
+@@ -72,4 +72,11 @@
+             onToggled: GlobalConfig.utilities.cards.keepAwake = checked
+         }
++
++        ToggleRow {
 +            text: "Containers"
 +            subtext: "Show the containers card"
-             checked: Config.utilities.cards.keepAwake
-             onToggled: GlobalConfig.utilities.cards.keepAwake = checked
++            checked: Config.utilities.cards.containers
++            onToggled: GlobalConfig.utilities.cards.containers = checked
++        }
+ 
+         ToggleRow {
 --- /dev/null
 +++ b/modules/utilities/cards/Containers.qml
 @@ -0,0 +1,146 @@

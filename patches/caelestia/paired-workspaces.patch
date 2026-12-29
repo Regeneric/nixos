@@ -1,0 +1,37 @@
+--- a/modules/bar/components/workspaces/Workspace.qml
++++ b/modules/bar/components/workspaces/Workspace.qml
+@@ -31,3 +31,33 @@
+-    readonly property list<HyprlandToplevel> toplevels: Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags)
++    readonly property list<HyprlandToplevel> toplevels: {
++        const count = @pairCount@;
++        const n = Number(ws);
++        if (!Number.isInteger(n) || n < 1 || n > count)
++            return Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags);
++
++        const left = lastWindow(ws);
++        const right = lastWindow(String(n + count));
++        return [left, right].filter(t => t !== null);
++    }
++
++    function lastWindow(address: string): HyprlandToplevel {
++        const windows = Hypr.toplevelsForWs(address, GlobalConfig.bar.workspaces.ignoredTags);
++        let best = null;
++        let rank = Infinity;
++        for (const t of windows) {
++            if (!t || t.lastIpcObject.hidden)
++                continue;
++            if (t === Hypr.activeToplevel)
++                return t;
++
++            const id = t.lastIpcObject.focusHistoryID;
++            const score = Number.isInteger(id) && id >= 0 ? id : Infinity;
++            if (!best || score < rank) {
++                best = t;
++                rank = score;
++            }
++        }
++        return best;
++    }
++
+     readonly property bool isOccupied: toplevels.length > 0
+     readonly property bool hasWindows: isOccupied && showWindows && Config.bar.workspaces.maxWindowIcons > 0

@@ -25,6 +25,7 @@ in
     ./btop.nix
     ./cursor.nix
     ./fonts.nix
+    ./fuzzel.nix
     ./gtk.nix
     ./hyprland.nix
     ./hyprtoolkit.nix

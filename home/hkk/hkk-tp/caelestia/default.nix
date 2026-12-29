@@ -7,6 +7,7 @@ let
 in
 {
   imports = [
+    ./cards.nix
     ./containers.nix
     ./game-mode.nix
     ./instant-replay.nix

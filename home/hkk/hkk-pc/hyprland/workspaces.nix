@@ -29,6 +29,8 @@ let
 in
 {
   config = lib.mkIf config.wayland.windowManager.hyprland.enable {
+    hkk.hyprland.workspacePairCount = count;
+
     hkk.hyprland.workspaceBinds = numbered ++ [
       (bind "SUPER + CTRL + Left"          "desks.step(-1)")
       (bind "SUPER + CTRL + Right"         "desks.step(1)")

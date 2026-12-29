@@ -59,8 +59,8 @@ in
 
   config.wayland.windowManager.hyprland.settings.bind = lib.mkIf hypr.enable ([
     # Applications
-    (bind "SUPER + T" ''hl.dsp.exec_cmd("${desktop.terminal}")'')       # Terminal
-    (bind "SUPER + F" ''hl.dsp.exec_cmd("${desktop.fileManager}")'')    # File Manager
+    (bind "CTRL + ALT + T" ''hl.dsp.exec_cmd("${desktop.terminal}")'')       # Terminal
+    (bind "CTRL + ALT + F" ''hl.dsp.exec_cmd("${desktop.fileManager}")'')    # File Manager
 
     # Window and session
     (bind "SUPER + Q" "hl.dsp.window.close()")
@@ -70,7 +70,7 @@ in
     (bind "ALT + SHIFT + T" "hl.dsp.workspace.toggle_special(\"special\")")
 
     # Floating and mouse controls
-    (bind "SUPER + V" "hl.dsp.window.float({ action = \"toggle\" })")   # Switch between tiled and floating window
+    (bind "SUPER + ALT + space" "hl.dsp.window.float({ action = \"toggle\" })")   # Switch between tiled and floating window
     (mouseBind "SUPER + mouse:272" "hl.dsp.window.drag()")              # Super + LMB - move floating window
     (mouseBind "SUPER + mouse:273" "hl.dsp.window.resize()")            # Super + RMB - resize floating window
 

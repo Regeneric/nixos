@@ -4,5 +4,6 @@
     ./help.nix
     ./keybinds.nix
     ./media.nix
+    ./windows.nix
   ];
 }

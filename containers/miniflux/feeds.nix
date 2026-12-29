@@ -3,15 +3,15 @@ web:
 
 let
   cfg      = config.networking.miniflux;
-  urls     = builtins.attrValues cfg.feeds;
+  urls     = lib.concatMap builtins.attrValues (builtins.attrValues cfg.feeds);
   manifest = (pkgs.formats.json {}).generate "miniflux-feeds.json" cfg.feeds;
   unit     = "container@miniflux.service";
 in
 {
   options.networking.miniflux.feeds = lib.mkOption {
-    type    = lib.types.nullOr (lib.types.attrsOf lib.types.nonEmptyStr);
+    type    = with lib.types; nullOr (attrsOf (attrsOf nonEmptyStr));
     default = null;
-    description = "Feed titles mapped to URLs. Null disables synchronization.";
+    description = "Categories mapping feed titles to URLs. Null disables synchronization.";
   };
 
   config = lib.mkIf (cfg.enable && cfg.feeds != null) {
