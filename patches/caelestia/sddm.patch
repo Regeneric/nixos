@@ -1,0 +1,141 @@
+--- a/Main.qml
++++ b/Main.qml
+@@ -159,3 +159,3 @@
+         blurMultiplier: 1
+-        blurMax: 64
++        blurMax: 16
+         anchors.fill: background
+@@ -199,3 +199,3 @@
+         height: 750
+-        scale: root.firstInput ? 0.5 : 1
++        scale: root.firstInput ? 0.5 : Math.min(1, root.width / 1400, root.height / 800)
+         opacity: root.firstInput ? 0 : 1
+@@ -381,3 +381,3 @@
+                     font.pointSize: 8
+-                    font.family: "Roboto"
++                    font.family: "Google Sans Flex"
+                     color: config.text
+@@ -445,3 +445,3 @@
+                         layer.effect: ColorOverlay {
+-                            color: config.inverseOnSurface
++                            color: config.textDark
+                         }
+@@ -451,5 +451,5 @@
+                         renderType: Text.NativeRendering
+-                        text: "Unlock for notifications"
+-                        color: config.inverseOnSurface
+-                        font.family: "CaskaydiaCove NF"
++                        text: "Sign in to start your session"
++                        color: config.textDark
++                        font.family: "JetBrainsMono Nerd Font Mono"
+                         font.pointSize: 12
+@@ -477,3 +477,3 @@
+             currentText: sessionPickerBtn.items.length > 0 ? sessionPickerBtn.items[0] : ""
+-            selectedIndex: sessionModel.lastIndex
++            selectedIndex: Math.max(0, sessionModel.lastIndex)
+             opacity: root.firstInput ? 0 : root.mainCardComponentsOpacity
+@@ -516,5 +516,5 @@
+         model: userModel
+-        currentIndex: userModel.lastIndex
++        currentIndex: Math.max(0, userModel.lastIndex)
+         textRole: "name"
+-        font.family: "Rubik"
++        font.family: "Google Sans Flex"
+         font.pixelSize: 20
+--- a/components/Avatar.qml
++++ b/components/Avatar.qml
+@@ -63,3 +63,3 @@
+ 
+-        property var avatarCandidates: ["../assets/avatar.face.icon", "../assets/avatar.face", "../assets/avatar.jpg", "../assets/avatar.png"]
++        property var avatarCandidates: ["../assets/avatar.webp"]
+         property int avatarCandidateIndex: 0
+--- a/components/PasswordInput.qml
++++ b/components/PasswordInput.qml
+@@ -233,3 +233,3 @@
+                 color: '#6e6e6e'
+-                font.family: "Rubik"
++                font.family: "Google Sans Flex"
+                 opacity: inputRect.buffer === "" ? 1 : 0
+--- a/components/RandomQuote.qml
++++ b/components/RandomQuote.qml
+@@ -1 +1,2 @@
++import "Quotes.js" as Quotes
+ import QtQuick
+@@ -12,13 +13,5 @@
+         Component.onCompleted: {
+-            const xhr = new XMLHttpRequest();
+-            xhr.open("GET", Qt.resolvedUrl("../config/quotes.json"));
+-            xhr.onreadystatechange = function () {
+-                if (xhr.readyState === XMLHttpRequest.DONE) {
+-                    const data = JSON.parse(xhr.responseText);
+-                    const index = Math.floor(Math.random() * data.length);
+-                    quote.text = data[index].text;
+-                    author.text = "~ " + data[index].author;
+-                }
+-            };
+-            xhr.send();
++            const entry = Quotes.entries[Math.floor(Math.random() * Quotes.entries.length)];
++            quote.text = entry.text;
++            author.text = "~ " + entry.author;
+         }
+@@ -37,3 +30,3 @@
+             font.pointSize: 20
+-            font.family: "Rubik"
++            font.family: "Google Sans Flex"
+             font.italic: true
+@@ -51,3 +44,3 @@
+             font.pointSize: 15
+-            font.family: "CaskaydiaCove NF"
++            font.family: "JetBrainsMono Nerd Font Mono"
+             font.bold: true
+--- a/components/SessionPicker.qml
++++ b/components/SessionPicker.qml
+@@ -12,3 +12,3 @@
+     Component.onCompleted: {
+-        root.currentText = sessionArray.sessions[root.selectedIndex].name;
++        root.currentText = sessionArray.sessions[root.selectedIndex]?.name ?? "";
+         const arr = [];
+@@ -20,3 +20,3 @@
+     onSelectedIndexChanged: {
+-        root.currentText = sessionArray.sessions[root.selectedIndex].name;
++        root.currentText = sessionArray.sessions[root.selectedIndex]?.name ?? "";
+     }
+@@ -84,3 +84,3 @@
+                 font.pixelSize: 14
+-                font.family: "Rubik"
++                font.family: "Google Sans Flex"
+                 elide: Text.ElideRight
+@@ -245,3 +245,3 @@
+                     font.pixelSize: 13
+-                    font.family: "Rubik"
++                    font.family: "Google Sans Flex"
+                     elide: Text.ElideRight
+--- a/widgets/CaelestiaFetch.qml
++++ b/widgets/CaelestiaFetch.qml
+@@ -31,3 +31,3 @@
+                 text: ">"
+-                font.family: "CaskaydiaCove NF"
++                font.family: "JetBrainsMono Nerd Font Mono"
+                 font.pointSize: 15
+@@ -40,3 +40,3 @@
+             text: "caelestiafetch.sh"
+-            font.family: "CaskaydiaCove NF"
++            font.family: "JetBrainsMono Nerd Font Mono"
+             font.pointSize: 13
+@@ -77,3 +77,3 @@
+                     font.pixelSize: 18
+-                    font.family: "CaskaydiaCove NF"
++                    font.family: "JetBrainsMono Nerd Font Mono"
+                     lineHeight: 30
+@@ -90,3 +90,3 @@
+                     font.pixelSize: 18
+-                    font.family: "CaskaydiaCove NF"
++                    font.family: "JetBrainsMono Nerd Font Mono"
+                     lineHeight: 30
+--- a/widgets/WelcomeText.qml
++++ b/widgets/WelcomeText.qml
+@@ -28,3 +28,3 @@
+         anchors.centerIn: parent
+-        font.family: "Rubik"
++        font.family: "Google Sans Flex"
+         font.bold: false

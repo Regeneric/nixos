@@ -2,7 +2,8 @@
 
 {
   programs = {
-    steam.enable = false;
+    steam.enable         = false;
+    coolercontrol.enable = false;
   };
 
   home-manager.users.hkk = {

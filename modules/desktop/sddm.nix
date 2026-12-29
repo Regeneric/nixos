@@ -1,6 +1,8 @@
 { config, lib, ... }:
 
 {
+  imports = [ ./caelestia/sddm ];
+
   services.displayManager = {
     defaultSession = lib.mkDefault config.hkk.desktop.environment;
 

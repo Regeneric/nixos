@@ -60,6 +60,7 @@
 
   # NixOS
   programs = {
-    steam.enable = lib.mkDefault true;
+    steam.enable         = lib.mkDefault true;
+    coolercontrol.enable = lib.mkDefault true;
   };
 }
