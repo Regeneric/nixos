@@ -25,6 +25,7 @@
     ./virtualisation.nix
 
     ./desktop
+    ./game-mode
     ./networking
     ./pam
     ./peripherals

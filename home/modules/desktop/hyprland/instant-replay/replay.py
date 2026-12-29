@@ -176,10 +176,6 @@ class Replay:
         print(self.error, file=sys.stderr, flush=True)
 
     async def start(self):
-        if out.is_relative_to("/storage"):
-            os.stat("/storage/.")
-            sp.run(["findmnt", "-rn", "-M", "/storage", "-t", "btrfs"],
-                   stdout=sp.DEVNULL, check=True, timeout=3)
         out.mkdir(mode=0o700, parents=True, exist_ok=True)
         video, buf = cfg["video"], cfg["buffer"]
         audio = "default_output" + ("|default_input" if cfg["audio"]["microphone"] else "")

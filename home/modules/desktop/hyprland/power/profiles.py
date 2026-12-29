@@ -30,11 +30,14 @@ async def main():
 
     update = asyncio.Event()
     previous = None
+    generation = 0
 
     def changed(interface, values, invalidated):
-        watched = {"OnBattery", "Percentage", "ActiveProfileHolds", "Profiles"}
-
-        if watched.intersection(values) or watched.intersection(invalidated):
+        nonlocal generation
+        keys = set(values) | set(invalidated)
+        if keys & {"ActiveProfileHolds", "Profiles"}:
+            generation += 1
+        if keys & {"OnBattery", "Percentage", "ActiveProfileHolds", "Profiles"}:
             update.set()
 
     for obj in (manager, device, daemon):
@@ -45,6 +48,7 @@ async def main():
     while True:
         await update.wait()
         update.clear()
+        current = generation
 
         if not await power.get_on_battery():
             state = "AC"
@@ -56,10 +60,7 @@ async def main():
             state = "battery"
             target = BATTERY
 
-        if state == previous:
-            continue
-
-        if await profiles.get_active_profile_holds():
+        if (state, current) == previous:
             continue
 
         available = {
@@ -70,10 +71,14 @@ async def main():
         if target not in available:
             target = "balanced"
 
-        if await profiles.get_active_profile() != target:
+        selected = await profiles.get_active_profile()
+        if await profiles.get_active_profile_holds() or generation != current:
+            continue
+
+        if selected != target:
             await profiles.set_active_profile(target)
 
-        previous = state
+        previous = (state, current)
 
 
 if __name__ == "__main__":

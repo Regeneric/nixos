@@ -10,6 +10,7 @@
     ./admin-password.nix
     ./audio.nix
     ./disko.nix
+    ./game-mode.nix
     ./gpu-screen-recorder.nix
     ./kernel.nix
     ./login-display.nix

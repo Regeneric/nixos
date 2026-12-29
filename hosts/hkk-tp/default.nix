@@ -9,6 +9,8 @@
     ./admin-password.nix
     ./disko.nix
     ./fingerprint.nix
+    ./game-mode.nix
+    ./gpu-screen-recorder.nix
     ./kernel.nix
     ./pam.nix
     ./pihole.nix

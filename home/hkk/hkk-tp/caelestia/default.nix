@@ -6,6 +6,12 @@ let
   fullCharge = osConfig.systemd.services.hkk-charge-full.enable or false;
 in
 {
+  imports = [
+    ./containers.nix
+    ./game-mode.nix
+    ./instant-replay.nix
+  ];
+
   programs.caelestia = {
     # Use Vulkan instead of OpenGL
     systemd.environment = [ "QSG_RHI_BACKEND=vulkan" ];

@@ -14,6 +14,7 @@ in
     ./package.nix
     ./peripherals.nix
 
+    ./game-mode
     ./theme
   ];
 

@@ -1,0 +1,39 @@
+--- a/daemons/GameMode.qml
++++ b/daemons/GameMode.qml
+@@ -1,5 +1,6 @@
+ import QtQuick
+ import Quickshell
++import Quickshell.Io
+ import Caelestia
+ import Caelestia.Config
+ import Caelestia.I18n
+@@ -25,7 +26,28 @@
+         }
+     }
+ 
+-    Component.onCompleted: syncState(false)
++    property bool ready: false
++
++    Component.onCompleted: {
++        if (RuntimeState.gameMode)
++            RuntimeState.gameMode = false;
++        root.ready = true;
++    }
++
++    Socket {
++        id: control
++        path: "/run/hkk-game-mode.sock"
++        connected: root.ready && RuntimeState.gameMode
++    }
++
++    Timer {
++        interval: 2000
++        running: root.ready && RuntimeState.gameMode && !control.connected
++        onTriggered: {
++            RuntimeState.gameMode = false;
++            Toaster.toast("Game mode", "System service unavailable", "error");
++        }
++    }
+ 
+     Connections {
+         function onGameModeChanged(): void {

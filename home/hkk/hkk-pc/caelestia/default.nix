@@ -1,6 +1,7 @@
 {
   imports = [
     ./containers.nix
+    ./game-mode.nix
     ./instant-replay.nix
     ./peripherals.nix
   ];

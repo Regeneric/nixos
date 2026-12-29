@@ -26,7 +26,7 @@ in
     };
 
     dconf.settings."org/gnome/desktop/interface" = {
-      font-name           = lib.mkDefault "${sans} 12";
+      font-name           = lib.mkDefault "${sans} 11";
       monospace-font-name = lib.mkDefault "${mono} 12";
     };
   };
