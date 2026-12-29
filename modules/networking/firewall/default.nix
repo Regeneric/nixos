@@ -8,7 +8,6 @@ in
     ./input
     ./output
     ./forward
-    ./postrouting
   ];
 
   networking.firewall.enable       = lib.mkDefault true;

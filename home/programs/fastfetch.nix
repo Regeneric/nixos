@@ -1,26 +1,106 @@
-{ lib, ... }:
+{ config, lib, osConfig, pkgs, ... }:
 
 let
   padl = key: lib.fixedWidthString 12 " " key;
   padr = key: key + lib.concatStrings (lib.replicate (lib.max 0 (12 - builtins.stringLength key)) " ");
 
-  battery = {
-    type     = "battery";
-    key      = lib.mkDefault (padr "Battery");
-    format   = lib.mkDefault "{capacity} / {#green}100%{#} - {status} ({#italic_white}{cycle-count} cycles{#})";
-    temp     = lib.mkDefault true;
+  isFoot       = osConfig.hkk.desktop.terminal == "foot";
+  showPublicIP = true;
 
-    percent = {
-      type   = lib.mkDefault 9;    # Number and colours
-      green  = lib.mkDefault 60;
-      yellow = lib.mkDefault 25;
+  section = name:
+    let
+      rule = lib.concatStrings (lib.replicate (59 - builtins.stringLength name) "─");
+    in {
+      type   = "custom";
+      key    = " ";
+      format = "{##ff525d}━━  {#}{##ffb4aa}{#1}${name}{#}  {##724744}${rule}{#}";
     };
+
+  bar = {
+    width  = 12;
+    char   = { elapsed = "━"; total = "━"; };
+    border = { left = ""; right = ""; };
+    color  = { elapsed = "38;2;255;82;93"; total = "38;2;89;59;56"; };
+  };
+
+  usage = used: total: percentage:
+    "{${used}>9} {##bd827c}/{#} {${total}>9}      {${percentage}-bar}  {${percentage}}";
+
+  traffic = rx: tx:
+    "{##ffb4aa}↓{#} {${rx}<12}  {##ffb4aa}↑{#} {${tx}}";
+
+  generation = {
+    type      = "command";
+    key       = "Generation";
+    keyIcon   = "";
+    useOutput = "stdout";
+    text = ''
+      profile=/nix/var/nix/profiles/system
+      gen=$(readlink "$profile" | sed -n 's|^.*system-\([0-9][0-9]*\)-link$|\1|p')
+      test -n "$gen" || exit 1
+      printf '%s' "$gen"
+      if ! test "$profile" -ef /run/current-system; then
+        printf '  (profile differs from running system)'
+      fi
+      if test -e /run/booted-system/kernel && test -e /run/current-system/kernel &&
+         ! test /run/booted-system/kernel -ef /run/current-system/kernel; then
+        printf '  \033[33mKernel changed - reboot pending\033[0m'
+      fi
+    '';
+  };
+
+  configured = builtins.attrNames osConfig.containers;
+  autoStart  = builtins.filter (name: osConfig.containers.${name}.autoStart) configured;
+  unitNames  = map (name: "container@${name}.service") configured;
+
+  containerStatus = {
+    type      = "command";
+    key       = "Containers";
+    keyIcon   = "";
+    useOutput = "stdout";
+    text = ''
+      running=$(systemctl --system --no-pager --plain --no-legend list-units \
+        --state=running ${lib.escapeShellArgs unitNames}) || exit 1
+      printf '%s\n' "$running" | awk -v total=${toString (builtins.length configured)} \
+        -v expected=${lib.escapeShellArg (lib.concatStringsSep " " autoStart)} '
+        $1 ~ /^container@/ { active[$1] = 1 }
+        END {
+          printf "%d running / %d configured", length(active), total
+          n = split(expected, names, " ")
+          for (i = 1; i <= n; i++)
+            if (!active["container@" names[i] ".service"])
+              printf "  \033[33m%s stopped\033[0m", names[i]
+        }'
+    '';
+  };
+
+  interface = localip // {
+    key    = "Interface";
+    format = "{ifname}";
+  };
+
+  adaptiveLogo = ''
+    fastfetch() {
+      if (( $# )) || [[ ! -t 1 ]] || (( COLUMNS >= 145 )); then
+        command fastfetch "$@"
+      elif (( COLUMNS >= 109 )); then
+        command fastfetch --logo-width 34 --logo-height ${if isFoot then "0" else "10"}
+      else
+        command fastfetch --logo-type none
+      fi
+    }
+  '';
+
+  battery = {
+    type   = "battery";
+    key    = lib.mkDefault "Battery";
+    format = lib.mkDefault "{status<24}   {capacity-bar}  {capacity}";
   };
 
   bios = {
     type   = "bios";
-    key    = lib.mkDefault (padr "BIOS");
-    format = lib.mkDefault "{version} [{type}]";
+    key    = lib.mkDefault "BIOS";
+    format = lib.mkDefault "{version}{?type}  {type}{?}";
   };
 
   bluetooth = {
@@ -70,11 +150,10 @@ let
   };
 
   cpu = {
-    type            = "cpu";
-    key             = lib.mkDefault (padr "CPU");
-    format          = lib.mkDefault "{name} {#bold_yellow}{cores-physical}c{#} / {#bold_yellow}{cores-logical}t{#} [{core-types}] @ {#bold_yellow}{freq-max}{#}";
-    temp            = lib.mkDefault false;
-    showPeCoreCount = lib.mkDefault true;
+    type   = "cpu";
+    key    = lib.mkDefault "CPU";
+    format = lib.mkDefault "{name}{?cores-physical}   {cores-physical}C / {cores-logical}T{?}{?freq-max}   {freq-max}{?}{?temperature}   {temperature}{?}";
+    temp   = { green = 60; yellow = 80; };
   };
 
   cpucache = {
@@ -104,42 +183,36 @@ let
 
   datetime = {
     type = "datetime";
-    key  = lib.mkDefault (padr "Date");
+    key  = lib.mkDefault "Date";
   };
 
   display = {
-    type = "display";
-    key  = lib.mkDefault (padr "Display");
+    type   = "display";
+    key    = lib.mkDefault "Display";
+    format = lib.mkDefault "{name<15} {width}×{height}{?refresh-rate}  {refresh-rate>3} Hz{?}{?inch}    {inch}″{?}";
   };
 
   disk = {
     type           = "disk";
-    key            = lib.mkDefault (padr "Disk");
-    format         = lib.mkDefault "{#bold_white}[{mountpoint<7}]{#} {#bold_yellow}{size-used}{#} / {#bold_yellow}{size-total}{#} ({#italic_white}{size-percentage}{#})";
-    folders        = lib.mkDefault "/:/home:/nix";
-    showSubvolumes = lib.mkDefault true;
-
-    percent = {
-      type         = lib.mkDefault 9;
-      green        = lib.mkDefault 60;
-      yellow       = lib.mkDefault 80;
-    };
+    key            = lib.mkDefault "{mountpoint}";
+    format         = lib.mkDefault (usage "size-used" "size-total" "size-percentage");
+    showSubvolumes = lib.mkDefault false;
   };
 
   diskio = {
     type   = "diskio";
-    key    = lib.mkDefault (padr "I/O");
-    format = lib.mkDefault "{#bold_yellow}{size-read} R{#} ({#italic_white}{read-count}{#}) - {#bold_yellow}{size-written} W{#} ({#italic_white}{write-count}{#})";
+    key    = lib.mkDefault "{dev-path}";
+    format = lib.mkDefault (traffic "size-read" "size-written");
   };
 
   de = {
     type = "de";
-    key  = lib.mkDefault (padr "DE");
+    key  = lib.mkDefault "Desktop";
   };
 
   dns = {
     type = "dns";
-    key  = lib.mkDefault (padr "DNS");
+    key  = lib.mkDefault "DNS";
   };
 
   editor = {
@@ -149,23 +222,25 @@ let
 
   font = {
     type = "font";
-    key  = lib.mkDefault (padr "Font");
+    key  = lib.mkDefault "Font";
   };
 
   gamepadr = {
-    type = "gamepadr";
-    key  = lib.mkDefault (padr "Gamepadr");
+    type = "gamepad";
+    key  = lib.mkDefault (padr "Gamepad");
   };
 
   gpu = {
-    type = "gpu";
-    key  = lib.mkDefault (padr "GPU");
+    type   = "gpu";
+    key    = lib.mkDefault "GPU";
+    format = lib.mkDefault "{name}{?driver}   {driver<16}{?}{?temperature}   {temperature}{?}";
+    temp   = { green = 60; yellow = 80; };
   };
 
   host = {
     type   = "host";
-    key    = lib.mkDefault (padr "Host");
-    format = lib.mkDefault "{#bold_yellow}{family}{#} ({#italic_white}{name}{#})";
+    key    = lib.mkDefault "Host";
+    format = lib.mkDefault "{?family}{family}  {?}{name}";
   };
 
   icons = {
@@ -185,25 +260,19 @@ let
 
   kernel = {
     type   = "kernel";
-    key    = lib.mkDefault (padr "Kernel");
-    format = lib.mkDefault "{sysname} {#bold_yellow}{release}{#} ({#italic_white}{arch}{#}) ";
+    key    = lib.mkDefault "Kernel";
+    format = lib.mkDefault "{sysname} {release}  {arch}";
   };
 
   lm = {
     type = "lm";
-    key  = lib.mkDefault (padr "LM");
+    key  = lib.mkDefault "Login";
   };
 
   loadavg = {
-    type     = "loadavg";
-    key      = lib.mkDefault (padr "Load");
-    compact  = lib.mkDefault true;
-    
-    percent = {
-      type   = lib.mkDefault 9;
-      green  = lib.mkDefault 60;
-      yellow = lib.mkDefault 25;
-    };
+    type    = "loadavg";
+    key     = lib.mkDefault "Load";
+    compact = lib.mkDefault true;
   };
 
   locale = {
@@ -213,24 +282,19 @@ let
 
   localip = {
     type = "localip";
-    key  = lib.mkDefault (padr "Local IP");
+    key  = lib.mkDefault "Local IP";
+    defaultRouteOnly = true;
   };
 
   media = {
     type = "media";
-    key  = lib.mkDefault (padr "Media");
+    key  = lib.mkDefault "Media";
   };
 
   memory = {
-    type     = "memory";
-    key      = lib.mkDefault (padr "RAM");
-    format   = lib.mkDefault "{#bold_yellow}{used}{#} / {#bold_yellow}{total}{#} ({percentage})"; 
-
-    percent = {
-      type   = lib.mkDefault 9;
-      green  = lib.mkDefault 40;
-      yellow = lib.mkDefault 80;
-    };
+    type   = "memory";
+    key    = lib.mkDefault "Memory";
+    format = lib.mkDefault (usage "used" "total" "percentage");
   };
 
   monitor = {
@@ -244,8 +308,9 @@ let
   };
 
   netio = {
-    type = "netio";
-    key  = lib.mkDefault (padr "Net I/O");
+    type   = "netio";
+    key    = lib.mkDefault "Traffic";
+    format = lib.mkDefault (traffic "rx-size" "tx-size");
   };
 
   openctl = {
@@ -260,8 +325,8 @@ let
 
   os = {
     type   = "os";
-    key    = lib.mkDefault (padr "OS");
-    format = lib.mkDefault "{name} {#italic_white}{version}{#}";
+    key    = lib.mkDefault "OS";
+    format = lib.mkDefault "{name} {version}";
   };
 
   packages = {
@@ -281,7 +346,7 @@ let
 
   player = {
     type = "player";
-    key  = lib.mkDefault (padr "Player");
+    key  = lib.mkDefault "Player";
   };
 
   poweradapter = {
@@ -296,7 +361,7 @@ let
 
   publicip = {
     type = "publicip";
-    key  = lib.mkDefault (padr "Public IP");
+    key  = lib.mkDefault "Public IP";
   };
 
   top = {
@@ -310,23 +375,26 @@ let
 
   shell = {
     type   = "shell";
-    key    = lib.mkDefault (padr "Shell");
-    format = lib.mkDefault "/bin/{process-name}";
+    key    = lib.mkDefault "Shell";
+    format = lib.mkDefault "{process-name}";
   };
 
   sound = {
-    type = "sound";
-    key  = lib.mkDefault (padr "Sound");
+    type      = "sound";
+    key       = lib.mkDefault "Audio";
+    soundType = "main";
+    format    = lib.mkDefault "{name<24}   {volume-percentage-bar}  {volume-percentage}";
   };
 
   swap = {
-    type = "swap";
-    key  = lib.mkDefault (padr "SWAP");
+    type   = "swap";
+    key    = lib.mkDefault "Swap";
+    format = lib.mkDefault (usage "used" "total" "percentage");
   };
 
   terminal = {
     type = "terminal";
-    key  = lib.mkDefault (padr "Terminal");
+    key  = lib.mkDefault "Terminal";
   };
 
   terminalfont = {
@@ -345,8 +413,8 @@ let
   };
 
   title = {
-    type = "title";
-    key  = lib.mkDefault (padr "Title");
+    type   = "title";
+    format = lib.mkDefault "{##ff525d}   {#}{#1}{user-name}{##ff525d}@{#}{#1}{host-name}{#}";
   };
 
   theme = {
@@ -361,7 +429,7 @@ let
 
   uptime = {
     type = "uptime";
-    key  = lib.mkDefault (padr "Uptime");
+    key  = lib.mkDefault "Uptime";
   };
 
   users = {
@@ -391,12 +459,34 @@ let
 
   wm = {
     type = "wm";
-    key  = lib.mkDefault (padr "WM");
+    key  = lib.mkDefault "Compositor";
   };
 
   wifi = {
-    type = "wifi";
-    key  = lib.mkDefault (padr "WiFi");
+    type      = "command";
+    key       = "Wi-Fi";
+    keyIcon   = "";
+    useOutput = "stdout";
+    text = ''
+      fastfetch --config none --structure localip:wifi --format json |
+        ${lib.getExe pkgs.jq} -r --argjson bar ${lib.escapeShellArg (builtins.toJSON bar)} '
+          def color($code):
+            if ($ENV.NO_COLOR // "") == "" then "\u001b[\($code)m" else "" end;
+          def signal($pct):
+            ($pct * $bar.width / 100 | round) as $n |
+            color($bar.color.elapsed) + ($bar.char.elapsed * $n) +
+            color($bar.color.total) + ($bar.char.total * ($bar.width - $n)) +
+            color("0") + "  \($pct | round)%";
+
+          [.[0].result[]? | select(.defaultRoute.ipv4 or .defaultRoute.ipv6) | .name] as $routes |
+          .[1].result[]? | .inf.description as $dev |
+          select(.conn.status == "connected" and ($routes | index($dev))) |
+          .conn | (.protocol // "Wi-Fi" | sub("^.*\\((?<std>Wi-Fi [^)]+)\\)$"; "\(.std)")) as $label |
+          if .signalQuality == null then $label
+          else ($label + (" " * 27))[:27] + signal(.signalQuality)
+          end
+        '
+    '';
   };
 
   wmtheme = {
@@ -409,145 +499,133 @@ let
     key  = "Zpool";
   };
 
-  section = name: {
-    type   = "custom";
-    key    = lib.mkDefault " ";
-    format = lib.mkDefault "─── ${name} ───────────────";
+  caelestia = {
+    type      = "command";
+    key       = de.key;
+    keyIcon   = "";
+    useOutput = "stdout";
+    text = ''
+      test -n "$HYPRLAND_INSTANCE_SIGNATURE" &&
+        systemctl --user is-active --quiet caelestia.service &&
+        printf '%s\n' 'Caelestia (Quickshell)'
+    '';
   };
+
+  hyprDisplays = {
+    type       = "command";
+    key        = display.key;
+    keyIcon    = "󰍹";
+    useOutput  = "stdout";
+    splitLines = true;
+    text = ''
+      test -n "$HYPRLAND_INSTANCE_SIGNATURE" || exit 1
+      ${osConfig.programs.hyprland.package}/bin/hyprctl monitors -j | ${lib.getExe pkgs.jq} -r '
+        sort_by(.model)[] | select(.disabled != true) |
+        (if (.model | length) > 0 then .model else .name end) as $model |
+        (if .make == "Acer Technologies" and ($model | startswith("Acer ") | not)
+         then "Acer " + $model else $model end) as $label |
+        (.physicalWidth // 0) as $w | (.physicalHeight // 0) as $h |
+        (($label | gsub("[[:cntrl:]]"; "")) + "               ")[:15] +
+        " \(.width)×\(.height)" +
+        (if .refreshRate > 0 then
+           (.refreshRate | round | tostring) as $hz |
+           "  " + (if ($hz | length) < 3 then ("  " + $hz)[-3:] else $hz end) + " Hz"
+         else "" end) +
+        (if $w > 0 and $h > 0 then "    \((($w*$w + $h*$h | sqrt) / 25.4) | round)″" else "" end)
+      '
+    '';
+  };
+
+  fallback = module: module // { condition.succeeded = false; };
+
+  session = if osConfig.hkk.desktop.environment == "hyprland"
+    then [ wm caelestia (fallback de) hyprDisplays (fallback display) ]
+    else [ de wm display ];
+
 in
-  {
-    programs.fastfetch = {
+{
+  programs.zsh.initContent = lib.mkIf config.programs.fastfetch.enable adaptiveLogo;
+  programs.bash.initExtra  = lib.mkIf config.programs.fastfetch.enable adaptiveLogo;
 
-    # https://github.com/fastfetch-cli/fastfetch/wiki/Configuration
-    settings = {
-      general = {
-        thread            = lib.mkDefault true;
-        playerName        = "spotify";
-        dsForceDrm        = lib.mkDefault false;
-        processingTimeout = lib.mkDefault 5000;
-        detectVersion     = lib.mkDefault false;
-      };
-
-      logo = {
-        type                = lib.mkDefault "kitty";
-        source              = lib.mkDefault "${../../assets/fastfetch/logo1.png}";
-        width               = lib.mkDefault 64;
-        height              = lib.mkDefault 18;
-        position            = lib.mkDefault "left";
-
-        padding = {
-          top               = lib.mkDefault 1;
-          bottom            = lib.mkDefault 0;
-          left              = lib.mkDefault 2;
-          right             = lib.mkDefault 4;
-        };
-
-        printRemaining      = lib.mkDefault true;
-        preserveAspectRatio = lib.mkDefault true;    # iTerm protocol only
-        cache               = lib.mkDefault true;
-        animationFrame      = lib.mkDefault 1;
-      };
-
-      display = {
-        common = {
-          ndigits         = lib.mkDefault 1;
-          spaceBeforeUnit = lib.mkDefault "always";
-        };
-        stat              = lib.mkDefault false;
-        showErrors        = lib.mkDefault true;     # TBC
-        disableLinewrap   = lib.mkDefault true;
-        hideCursor        = lib.mkDefault true;
-        separator         = lib.mkDefault " | ";    # TBC
-        brightColor       = lib.mkDefault true;
-        noBuffer          = lib.mkDefault false;
-        # constants = [];
-        # color = {};
-        key = {
-          width           = lib.mkDefault 0;
-          paddingLeft     = lib.mkDefault 1;
-          type            = lib.mkDefault "both-1";
-          language        = lib.mkDefault "en";
-        };
-        size = {
-          binaryPrefix    = lib.mkDefault "iec";    # 1024 B == 1 KiB
-          maxPrefix       = lib.mkDefault "TB";
-          ndigits         = lib.mkDefault 1;
-          spaceBeforeUnit = lib.mkDefault "always";
-        };
-        temp = {
-          unit            = lib.mkDefault "C";
-          ndigits         = lib.mkDefault 1;
-          spaceBeforeUnit = lib.mkDefault "always";
-          # color = {};
-        };
-        percent = {
-          type            = lib.mkDefault 3;
-          ndigits         = lib.mkDefault 0;
-          spaceBeforeUnit = lib.mkDefault "never";
-        };
-        bar = {
-          width           = lib.mkDefault 5;
-          # char = {};
-          # border = {};
-          # color = {};
-        };
-        freq = {
-          ndigits         = lib.mkDefault 1;
-          spaceBeforeUnit = lib.mkDefault "always";        
-        };
-        duration = {
-          abbreviation    = lib.mkDefault true;
-          spaceBeforeUnit = lib.mkDefault "always";
-        };
-        fraction = {
-          ndigits         = lib.mkDefault 1;
-          trailingZeros   = lib.mkDefault "always";
-        };
-      };
-
-      modules = [              
-        os
-        
-        separator
-
-        host
-        bios
-        kernel
-        cpu
-        gpu
-        memory
-        battery
-        shell
-
-        separator
-
-        disk
-        loadavg
-        diskio
-
-        separator
-
-        lm
-        de
-        wm
-
-        display
-        font
-
-        separator
-  
-        localip
-        publicip
-        dns
-        netio
-          
-        separator
-
-        uptime
-        player
-        media
-        datetime
-      ];
+  programs.fastfetch.settings = {
+    general = {
+      thread            = true;
+      playerName        = "spotify";
+      processingTimeout = 5000;
+      detectVersion     = false;
     };
+
+    logo = {
+      type     = lib.mkDefault (if isFoot then "sixel" else "kitty");
+      source   = lib.mkDefault "${../../assets/fastfetch/logo1.png}";
+      width    = lib.mkDefault 70;
+      position = "left";
+      padding = {
+        top   = lib.mkDefault 1;
+        left  = lib.mkDefault 2;
+        right = lib.mkDefault 6;
+      };
+      printRemaining = false;
+    } // lib.optionalAttrs (!isFoot) {
+      height = lib.mkDefault 20;
+    };
+
+    display = {
+      showErrors      = false;
+      disableLinewrap = true;
+      separator       = "  ";
+      key             = { type = "both-1"; width = 17; };
+      color           = { keys = "#ffb4aa"; output = "#f4e3df"; };
+      common.ndigits  = 1;
+      size.ndigits    = 1;
+      freq            = { ndigits = 1; spaceBeforeUnit = "always"; };
+      duration.abbreviation = true;
+      percent = { type = 3; ndigits = 0; };
+      inherit bar;
+    };
+
+    modules = lib.mkDefault ([
+      title
+
+      (section "SYSTEM")
+      os
+      kernel
+      generation
+      uptime
+      loadavg
+    ] ++ lib.optional (configured != []) containerStatus ++ [
+
+      (section "HARDWARE")
+      host
+      bios
+      cpu
+      gpu
+      memory
+      swap
+      battery
+
+      (section "STORAGE")
+      disk
+      diskio
+
+      (section "SESSION")
+      lm
+    ] ++ session ++ [
+      font
+      shell
+      terminal
+      sound
+      player
+      media
+      datetime
+
+      (section "NETWORK")
+      interface
+      wifi
+      localip
+    ] ++ lib.optional showPublicIP publicip ++ [
+      dns
+      netio
+    ]);
   };
 }

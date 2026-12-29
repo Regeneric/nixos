@@ -1,0 +1,30 @@
+--- a/modules/bar/components/status/LockStatus.qml
++++ b/modules/bar/components/status/LockStatus.qml
+@@ -34,10 +34,11 @@
+     }
+ 
+     Item {
++        Layout.alignment: Qt.AlignHCenter
+         implicitWidth: capslockIcon.implicitWidth
+         implicitHeight: Math.round(root.capsHeight)
+ 
+-        MaterialIcon {
++        Rectangle {
+             id: capslockIcon
+ 
+             anchors.centerIn: parent
+@@ -45,10 +46,10 @@
+             scale: Hypr.capsLock ? 1 : 0.5
+             opacity: Hypr.capsLock ? 1 : 0
+ 
+-            text: "keyboard_capslock_badge"
+-            color: root.colour
+-            fill: 1
+-            grade: 25
++            implicitWidth: 7
++            implicitHeight: 7
++            radius: width / 2
++            color: "white"
+ 
+             Behavior on opacity {
+                 Anim {

@@ -6,6 +6,7 @@ let
 in
 {
   imports = [
+    ./caps-lock-dot.nix
     ./containers.nix
     ./help.nix
     ./instant-replay.nix

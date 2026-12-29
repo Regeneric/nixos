@@ -39,7 +39,15 @@ in
         IPAddressDeny      = "any";
         IPAddressAllow     = config.containers.miniflux.localAddress;
         EnvironmentFile    = config.sops.templates."miniflux.env".path;
-        ExecStart          = "${pkgs.python3}/bin/python3 -I -B ${./sync.py} ${web.baseURL} ${manifest}";
+
+        ExecStartPre = lib.concatStringsSep " " [
+          "${lib.getExe pkgs.curl} --disable --fail --silent --show-error"
+          "--noproxy * --retry 30 --retry-delay 1 --retry-connrefused"
+          "--max-time 3 --retry-max-time 45 --output /dev/null"
+          "${web.baseURL}/healthcheck"
+        ];
+
+        ExecStart = "${pkgs.python3}/bin/python3 -I -B ${./sync.py} ${web.baseURL} ${manifest}";
       };
     };
   };

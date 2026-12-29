@@ -1,5 +1,6 @@
 {
   imports = [
+    ./caps-lock-dot.nix
     ./containers.nix
     ./game-mode.nix
     ./instant-replay.nix
