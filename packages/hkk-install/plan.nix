@@ -1,4 +1,4 @@
-{ systems ? import ./systems.nix, luksFiles ? "" }:
+{ systems ? import ./systems.nix, luksDir ? "" }:
 
 # Only the selected host is evaluated. Keep the system derivation out of the
 # live store while ensuring the complete initial configuration evaluates.
@@ -13,19 +13,18 @@ let
       luks = builtins.filter (part: part.content.type == "luks") parts;
       # Only Disko needs the runtime paths. Keep the installed configuration
       # and its interactive LUKS settings unchanged.
-      paths = if luksFiles == "" then [] else lib.splitString " " luksFiles;
-      passwords = lib.listToAttrs (map (path: lib.nameValuePair (builtins.baseNameOf path) path) paths);
-      withPassword = _: part: part.content.type == "luks" && passwords ? ${part.content.name};
-      installer = if paths == [] then systems.${host} else
+      names = map (p: p.content.name) luks;
+      validName = name: builtins.match "[[:alnum:]][[:alnum:]_.-]*" name != null;
+      installer = if luksDir == "" then systems.${host} else
         systems.${host}.extendModules {
           modules = [{
             disko.devices.disk = lib.mapAttrs (_: disk: {
               content.partitions = lib.mapAttrs (_: part: {
                 content = {
                   askPassword = lib.mkForce false;
-                  passwordFile = passwords.${part.content.name};
+                  passwordFile = "${luksDir}/${part.content.name}";
                 };
-              }) (lib.filterAttrs withPassword disk.content.partitions);
+              }) (lib.filterAttrs (_: p: p.content.type == "luks") disk.content.partitions);
             }) config.disko.devices.disk;
           }];
         };
@@ -42,17 +41,17 @@ let
       piLoader = config.boot.loader.raspberry-pi;
       pc = host == "hkk-pc";
     in
-    assert lib.assertMsg (lib.all (path:
-      builtins.match "/run/hkk-install\\.[[:alnum:]]+/luks/[[:alnum:]_.-]+" path != null &&
-      lib.elem (builtins.baseNameOf path) (map (p: p.content.name) luks)
-    ) paths) "hkk-install: invalid LUKS password path or unknown mapper for ${host}";
+    assert lib.assertMsg (
+      (luksDir == "" || builtins.match "/run/hkk-install\\.[[:alnum:]]+/luks" luksDir != null) &&
+      lib.all validName names
+    ) "hkk-install: invalid LUKS directory or mapper for ${host}";
     assert lib.assertMsg (
       config.networking.hostName == host && pkgs.stdenv.hostPlatform.system == system &&
       config.disko.rootMountPoint == "/mnt" && lib.all validDisk disks &&
       builtins.length disks == (if pc then 4 else 1) &&
       builtins.length luks == (if pc then 5 else 1) &&
       lib.all (p: p.content.askPassword && p.uuid != null) luks &&
-      lib.allUnique (map (p: p.content.name) luks) &&
+      lib.allUnique names &&
       lib.allUnique (map (p: p.uuid) luks) &&
       root == "/dev/mapper/cryptroot" && config.fileSystems."/nix".device == root &&
       (pc -> lib.all (name: builtins.hasAttr "hkk-luks-prompt-${name}" config.boot.initrd.systemd.services)
@@ -72,7 +71,10 @@ let
       pkgs.writeText "hkk-install-${host}.json" (builtins.toJSON ({
         inherit host system secrets root bootPath;
         disks = map (d: d.device) disks;
-        encrypted = map (p: { inherit (p) uuid; inherit (p.content) name; }) luks;
+        encrypted = map (p: {
+          inherit (p) uuid;
+          inherit (p.content) name;
+        }) luks;
         bootDevice = bootFs.device;
         agePath = config.sops.age.keyFile;
         disko = "${installer.config.system.build.destroyFormatMount}/bin/disko-destroy-format-mount";

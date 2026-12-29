@@ -2,7 +2,24 @@
 
 let
   cfg = config.programs.caelestia;
-  key = "SUPER + V";
+
+  shortcuts = {
+    "SUPER + V" = {
+      action = "pick";
+      label  = "Clipboard history";
+    };
+    "SUPER + SHIFT + V" = {
+      action = "delete";
+      label  = "Delete clipboard history entry";
+    };
+  };
+
+  bind = key: shortcut: {
+    _args = [
+      key
+      (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("caelestia clipboard ${shortcut.action}")'')
+    ];
+  };
 in
 {
   config = lib.mkIf (cfg.enable && cfg.cli.enable) {
@@ -15,18 +32,15 @@ in
       ];
     };
 
-    hkk.hyprland.shortcutLabels.${key} = lib.mkIf config.services.cliphist.enable {
-      group = "Applications";
-      label = "Clipboard history";
-    };
+    hkk.hyprland.shortcutLabels = lib.mkIf config.services.cliphist.enable (
+      lib.mapAttrs (_: shortcut: {
+        group = "Applications";
+        inherit (shortcut) label;
+      }) shortcuts
+    );
 
-    wayland.windowManager.hyprland.settings.bind = lib.mkIf config.services.cliphist.enable [
-      {
-        _args = [
-          key
-          (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("caelestia clipboard pick")'')
-        ];
-      }
-    ];
+    wayland.windowManager.hyprland.settings.bind = lib.mkIf config.services.cliphist.enable (
+      lib.mapAttrsToList bind shortcuts
+    );
   };
 }

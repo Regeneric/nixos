@@ -12,7 +12,7 @@
   };
 
   sops.secrets."vm/hkk-vm/luks/cryptroot" = {
-    sopsFile = ./luks/cryptroot.enc;
+    sopsFile = ../../hosts/hkk-vm/luks/cryptroot.enc;
     format   = "binary";
     mode     = "0400";
   };
@@ -195,11 +195,6 @@
               capacity = {
                 count = 40;
                 unit  = "GiB";
-              };
-
-              allocation = {
-                count = 0;
-                unit  = "B";
               };
 
               target.format.type = "raw";

@@ -6,7 +6,10 @@ die() {
 usage="Usage: hkk-install HOST [--dry-run | --auto-install]
   --dry-run       Run preflight checks without changing disks.
   --auto-install  Erase the selected disks without the ERASE prompt.
-LUKS: use /run/host-secrets/luks/<mapper> when present, otherwise prompt.
+Physical hosts: mount encrypted media at /run/host-secrets.
+  HOST/age.key is for the OS. HOST/install.key decrypts hosts/HOST/luks/*.enc.
+  A flat age.key + install.key directory also works. VM uses its virtiofs share.
+  Missing passphrases are requested before formatting. --dry-run only reports them.
 Targets for $platform: ${hosts[*]}"
 case ${1:-} in
   -h|--help) echo "$usage"; exit 0 ;;
@@ -29,6 +32,7 @@ fi
 exec 9>/run/hkk-install.lock
 flock -n 9 || die 'Installation already in progress.'
 unset IN_DISKO_TEST password GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
+set +ax
 export LC_ALL=C
 
 work=$(mktemp -d /run/hkk-install.XXXXXXXX)
@@ -91,29 +95,9 @@ nix --extra-experimental-features 'nix-command flakes' flake metadata \
   --no-update-lock-file --json "git+file://$pinned" >/dev/null ||
   die "Update hosts/$host/flake.lock before installation."
 
-# Snapshot passphrases outside the checkout before the share can disappear.
-# Disko reads one line via echo -n, which also interprets option-only strings.
-luks_dir=/run/host-secrets/luks
-luks_files=()
-if [[ -e $luks_dir || -L $luks_dir ]]; then
-  [[ -d $luks_dir && -r $luks_dir && -x $luks_dir ]] || die 'Cannot read LUKS password directory.'
-  mkdir -m 0700 "$work/luks"
-  shopt -s nullglob
-  for file in "$luks_dir"/*; do
-    name=${file##*/}
-    [[ $name =~ ^[[:alnum:]_.-]+$ && -f $file && ! -L $file && -r $file ]] ||
-      die "Invalid LUKS password file: $file"
-    install -m 0400 -- "$file" "$work/luks/$name"
-    jq -Rse 'test("\\A[^\\x00\\r\\n]+\\n?\\z") and (test("\\A-[neE]+\\n?\\z") | not)' \
-      "$work/luks/$name" >/dev/null || die "Invalid LUKS passphrase for $name."
-    luks_files+=("$work/luks/$name")
-  done
-  shopt -u nullglob
-fi
-
 # Realise only the selected host's Disko script and public installation data.
 plan=$(nix --extra-experimental-features 'nix-command flakes' build --impure --out-link "$work/plan" \
-  --print-out-paths --file "$pinned/packages/hkk-install/plan.nix" --argstr luksFiles "${luks_files[*]}" "$host")
+  --print-out-paths --file "$pinned/packages/hkk-install/plan.nix" --argstr luksDir "$work/luks" "$host")
 jq -e --arg host "$host" --arg system "$platform" '
   .host == $host and .system == $system and
   (.disks | length > 0) and (.encrypted | length > 0) and (.secrets | length > 0)
@@ -174,15 +158,9 @@ check_disks() {
 printf 'Fresh installation of %s. Disks selected for erasure:\n' "$host"
 
 check_disks
-echo 'Disko passphrases (PARTUUID, LUKS name, source):'
-
-for i in "${!mappers[@]}"; do
-  method='prompt'
-  if [[ -f $work/luks/${mappers[$i]} ]]; then method='file'; fi
-  printf '  %s  %s  %s\n' "${part_ids[$i]}" "${mappers[$i]}" "$method"
-done
-
-if [[ -f /run/host-secrets/age.key ]]; then
+if [[ $host != hkk-vm && -f /run/host-secrets/$host/age.key ]]; then
+  key=/run/host-secrets/$host/age.key
+elif [[ -f /run/host-secrets/age.key ]]; then
   key=/run/host-secrets/age.key
 else
   read -r -p "Path to the $host age key on removable media: " key
@@ -198,6 +176,98 @@ for file in "${secrets[@]}"; do
   env -i HOME="$work" PATH="$PATH" SOPS_AGE_KEY_FILE="$work/age.key" sops decrypt "$file" >/dev/null || die "Cannot decrypt $file."
 done
 echo 'Age identity and SOPS files verified.'
+
+# The host identity is installed permanently. Never use it to open physical LUKS secrets.
+luks_recipient() {
+  local label=$1 line public=""
+  while IFS= read -r line || [[ -n $line ]]; do
+    if [[ $line =~ ^[[:space:]]*-[[:space:]]+\&${label}[[:space:]]+(age1[a-z0-9]+)[[:space:]]*$ ]]; then
+      [[ -z $public ]] || die "Duplicate SOPS anchor: $label"
+      public=${BASH_REMATCH[1]}
+    fi
+  done < "$repo/.sops.yaml"
+  [[ -n $public ]] || die "Missing public key &$label in .sops.yaml"
+  [[ $(grep -Fc -- "$public" "$repo/.sops.yaml") == 1 ]] || die "Reused public key: $label"
+  printf '%s' "$public"
+}
+
+check_luks_recipients() {
+  jq -e --arg install "$install_pub" --arg recovery "$recovery_pub" '
+    .sops |
+    ([.age[].recipient] | sort) == ([$install, $recovery] | sort) and
+    ([.key_groups, .kms, .gcp_kms, .azure_kv, .hc_vault, .pgp] | all(length == 0))
+  ' "$1" >/dev/null || die "Unexpected SOPS recipients: $1"
+}
+
+prompt_luks() {
+  local secret=$1 destination=$2 first second
+  while true; do
+    IFS= read -rs -p "New LUKS passphrase for $secret: " first || die "Cancelled: $secret"
+    printf '\n' >&2
+    IFS= read -rs -p "Confirm passphrase for $secret: " second || die "Cancelled: $secret"
+    printf '\n' >&2
+    if [[ -n $first && $first == "$second" && ! $first =~ ^-[neE]+$ && $first != *$'\r'* ]]; then
+      (umask 077; printf '%s' "$first" > "$destination")
+      return
+    fi
+    echo 'Passphrases differ or are invalid. Try again.' >&2
+  done
+}
+
+# Keep plaintext out of the checkout, the Nix store and the installed system.
+prepare_luks() {
+  local name file method i mode=$1
+  local luks_key="" install_pub recovery_pub identity
+  mkdir -m 0700 "$work/luks"
+  echo 'Disko passphrases (PARTUUID, LUKS name, source):'
+  for i in "${!mappers[@]}"; do
+    name=${mappers[$i]}
+    if [[ $host == hkk-vm ]]; then
+      method=virtiofs
+      file="/run/host-secrets/luks/$name"
+    else
+      method="hosts/$host/luks/$name.enc"
+      file="$repo/$method"
+    fi
+    [[ ! -L ${file%/*} && ! -L $file ]] || die "Unsafe LUKS path: $file"
+    if [[ ! -e $file ]]; then
+      method="prompt ($name)"
+      if [[ $mode == --dry-run ]]; then
+        printf '  %s  %s  %s\n' "${part_ids[$i]}" "$name" "$method"
+        continue
+      fi
+      prompt_luks "$name" "$work/luks/$name"
+    elif [[ ! -f $file || ! -s $file || ! -r $file ]]; then
+      die "Invalid LUKS file: $file"
+    elif [[ $host == hkk-vm ]]; then
+      install -m 0400 -- "$file" "$work/luks/$name"
+    else
+      if [[ -z $luks_key ]]; then
+        install_pub=$(luks_recipient "install-$host")
+        recovery_pub=$(luks_recipient luks-recovery)
+        luks_key=$(dirname -- "$key")/install.key
+        if [[ ! -e $luks_key ]]; then
+          read -r -p "Path to install.key for $host or offline luks-recovery.key: " luks_key ||
+            die 'Cancelled.'
+        fi
+        [[ -f $luks_key && -s $luks_key && ! -L $luks_key ]] || die 'Missing or unsafe installation key.'
+        identity=$(age-keygen -y "$luks_key") || die 'Invalid installation key.'
+        [[ $identity == "$install_pub" || $identity == "$recovery_pub" ]] ||
+          die "Expected installation key for $host or LUKS recovery key."
+      fi
+      check_luks_recipients "$file"
+      (umask 077; env -i HOME="$work" PATH="$PATH" SOPS_AGE_KEY_FILE="$luks_key" \
+        sops decrypt --input-type binary --output-type binary "$file" > "$work/luks/$name") ||
+        die "Cannot decrypt $method."
+    fi
+    chmod 0400 "$work/luks/$name"
+    # Disko uses echo -n, which also interprets option-only strings.
+    jq -Rse 'test("\\A[^\\x00\\r\\n]+\\n?\\z") and (test("\\A-[neE]+\\n?\\z") | not)' \
+      "$work/luks/$name" >/dev/null || die "Invalid LUKS passphrase for $name."
+    printf '  %s  %s  %s\n' "${part_ids[$i]}" "$name" "$method"
+  done
+}
+prepare_luks "${2:-}"
 
 if [[ ${2:-} == --dry-run ]]; then
   echo 'Preflight complete. No disks changed.'
@@ -215,7 +285,7 @@ else
 fi
 check_disks >/dev/null
 bash -e "$disko" --yes-wipe-all-disks
-if (( ${#luks_files[@]} )); then rm -- "${luks_files[@]}"; fi
+rm -r -- "$work/luks"
 
 for mount in /mnt /mnt/nix; do
   findmnt -rn -M "$mount" -S "$root" -t btrfs >/dev/null || die "Unexpected filesystem at $mount."

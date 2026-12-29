@@ -23,6 +23,16 @@ let
     color  = { elapsed = "38;2;255;82;93"; total = "38;2;89;59;56"; };
   };
 
+  percentBar = ''
+    def color($code):
+      if ($ENV.NO_COLOR // "") == "" then "\u001b[\($code)m" else "" end;
+    def signal($pct):
+      ($pct * $bar.width / 100 | round) as $n |
+      color($bar.color.elapsed) + ($bar.char.elapsed * $n) +
+      color($bar.color.total) + ($bar.char.total * ($bar.width - $n)) +
+      color("0") + "  \($pct | round)%";
+  '';
+
   usage = used: total: percentage:
     "{${used}>9} {##bd827c}/{#} {${total}>9}      {${percentage}-bar}  {${percentage}}";
 
@@ -386,6 +396,23 @@ let
     format    = lib.mkDefault "{name<24}   {volume-percentage-bar}  {volume-percentage}";
   };
 
+  headphoneBattery = {
+    type      = "command";
+    key       = "Battery";
+    keyIcon   = "";
+    useOutput = "stdout";
+    text = ''
+      levels=/run/hkk-peripherals/levels.json
+      test -r "$levels" || exit 1
+      ${lib.getExe pkgs.jq} -er --argjson bar ${lib.escapeShellArg (builtins.toJSON bar)} '
+        ${percentBar}
+        .headphones.level |
+        select(type == "number" and . >= 0 and . <= 100) |
+        ("Cloud Alpha - Headphones" + (" " * 27))[:27] + signal(.)
+      ' "$levels" 2>/dev/null
+    '';
+  };
+
   swap = {
     type   = "swap";
     key    = lib.mkDefault "Swap";
@@ -470,13 +497,7 @@ let
     text = ''
       fastfetch --config none --structure localip:wifi --format json |
         ${lib.getExe pkgs.jq} -r --argjson bar ${lib.escapeShellArg (builtins.toJSON bar)} '
-          def color($code):
-            if ($ENV.NO_COLOR // "") == "" then "\u001b[\($code)m" else "" end;
-          def signal($pct):
-            ($pct * $bar.width / 100 | round) as $n |
-            color($bar.color.elapsed) + ($bar.char.elapsed * $n) +
-            color($bar.color.total) + ($bar.char.total * ($bar.width - $n)) +
-            color("0") + "  \($pct | round)%";
+          ${percentBar}
 
           [.[0].result[]? | select(.defaultRoute.ipv4 or .defaultRoute.ipv6) | .name] as $routes |
           .[1].result[]? | .inf.description as $dev |
@@ -615,6 +636,7 @@ in
       shell
       terminal
       sound
+    ] ++ lib.optional (osConfig.services.hkk-peripherals.enable or false) headphoneBattery ++ [
       player
       media
       datetime

@@ -21,6 +21,11 @@
       scrollback = {
         lines = lib.mkDefault 10000;
       };
+
+      mouse-bindings = {
+        select-extend  = lib.mkDefault "none";
+        clipboard-copy = lib.mkDefault "BTN_RIGHT";
+      };
     };
   };
 }
