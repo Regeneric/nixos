@@ -16,6 +16,10 @@ in
     sops.secrets = {
       "karakeep/nextauth-secret"  = secret;
       "karakeep/meili-master-key" = secret;
+
+      "karakeep/password" = secret // {
+        sopsFile = ../../secrets/common.yaml;
+      };
     };
 
     sops.templates."karakeep.env" = secret // {
@@ -33,6 +37,11 @@ in
     containers.karakeep.bindMounts = {
       ${services.karakeep.environmentFile} = {
         hostPath   = template.path;
+        isReadOnly = true;
+      };
+
+      "/run/karakeep-password" = {
+        hostPath   = config.sops.secrets."karakeep/password".path;
         isReadOnly = true;
       };
 

@@ -1,9 +1,10 @@
 {
   imports = [
-    ./pihole.nix
-    ./searxng.nix
-    ./searchix.nix
+    ./karakeep.nix
     ./miniflux.nix
+    ./pihole.nix
     ./rssbridge.nix
+    ./searchix.nix
+    ./searxng.nix
   ];
 }

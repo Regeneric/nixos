@@ -1,0 +1,4 @@
+chain post {
+    type nat hook postrouting priority srcnat;
+    @linkRules@
+}

@@ -1,0 +1,2 @@
+iifname "ve-miniflux" oifname "ve-karakeep" ip saddr @miniflux@ ip daddr @karakeep@ tcp dport @port@ ct direction original counter accept
+iifname "ve-karakeep" oifname "ve-miniflux" ip saddr @karakeep@ ip daddr @miniflux@ tcp sport @port@ ct direction reply ct state established counter accept

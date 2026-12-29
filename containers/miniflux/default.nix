@@ -12,6 +12,7 @@ in
     (import ../firewall.nix "miniflux")
 
     (import ./feeds.nix web)
+    ./karakeep.nix
     ./firewall.nix
     (import ./https.nix web)
     (import ./nginx.nix web)

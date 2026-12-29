@@ -17,6 +17,12 @@ let
     ]
     (builtins.readFile ./rssbridge.nft)
   );
+
+  save = lib.optionalString cfg.karakeep (lib.replaceStrings
+    [ "@address@" ]
+    [ config.containers.karakeep.localAddress ]
+    (builtins.readFile ./karakeep.nft)
+  );
 in
 {
   config = lib.mkIf cfg.enable {
@@ -34,7 +40,7 @@ in
         family  = "inet";
         content = lib.replaceStrings
           [ "@hostAddress@" "@linkRules@" ]
-          [ container.hostAddress link ]
+          [ container.hostAddress (link + "\n" + save) ]
           (builtins.readFile ./output.nft);
       };
     };

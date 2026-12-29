@@ -4,29 +4,59 @@ let
   enabled = name: config.networking.${name}.enable or false;
   address = name: config.containers.${name}.localAddress;
 
-  link = from: to: file: lib.optionalString (enabled from && enabled to) (
-    lib.replaceStrings
-      [ "@${from}@" "@${to}@" "@port@" ]
-      [ (address from) (address to) (if config.networking.${to}.https then "443" else "80") ]
-      (builtins.readFile file)
-  );
+  link = from: to: file:
+    let
+      src  = address from;
+      dst  = address to;
+      port = if config.networking.${to}.https then "443" else "80";
+    in
+    {
+      inherit from to;
 
-  search = link "searxng" "searchix" ./searxng-searchix.nft;
-  feeds  = link "miniflux" "rssbridge" ./miniflux-rssbridge.nft;
+      forward = lib.replaceStrings
+        [ "@${from}@" "@${to}@" "@port@" ]
+        [ src dst port ]
+        (builtins.readFile file);
 
-  table = name: file: rules: lib.mkIf (enabled name) {
+      postrouting = lib.replaceStrings
+        [ "@in@" "@out@" "@source@" "@destination@" "@port@" ]
+        [ "ve-${from}" "ve-${to}" src dst port ]
+        (builtins.readFile ../postrouting/link.nft);
+    };
+
+  links = lib.filter (l: enabled l.from && enabled l.to) ([
+    (link "searxng" "searchix" ./searxng-searchix.nft)
+    (link "miniflux" "rssbridge" ./miniflux-rssbridge.nft)
+  ] ++ lib.optional config.networking.miniflux.karakeep
+    (link "miniflux" "karakeep" ./miniflux-karakeep.nft));
+
+  rules = name: lib.concatMapStringsSep "\n" (l: l.forward)
+    (lib.filter (l: l.from == name || l.to == name) links);
+
+  table = name: file: lib.mkIf (enabled name) {
     family = lib.mkDefault "inet";
     content = lib.replaceStrings
       [ "@localAddress@" "@linkRules@" ]
-      [ (address name) rules ]
+      [ (address name) (rules name) ]
       (builtins.readFile file);
   };
+
+  exceptions = lib.concatMapStringsSep "\n    "
+    (l: lib.removeSuffix "\n" l.postrouting) links;
 in
 {
   networking.nftables.tables = {
-    hkk_searxng   = table "searxng" ./searxng.nft search;
-    hkk_searchix  = table "searchix" ./searchix.nft search;
-    hkk_miniflux  = table "miniflux" ./miniflux.nft feeds;
-    hkk_rssbridge = table "rssbridge" ./rssbridge.nft feeds;
+    nixos-nat = lib.mkIf (links != []) {
+      content = lib.mkBefore (lib.replaceStrings
+        [ "@linkRules@" ] [ exceptions ]
+        (builtins.readFile ../postrouting/containers.nft)
+      );
+    };
+
+    hkk_searxng   = table "searxng"   ./searxng.nft;
+    hkk_searchix  = table "searchix"  ./searchix.nft;
+    hkk_miniflux  = table "miniflux"  ./miniflux.nft;
+    hkk_rssbridge = table "rssbridge" ./rssbridge.nft;
+    hkk_karakeep  = table "karakeep"  ./karakeep.nft;
   };
 }

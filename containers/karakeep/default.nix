@@ -11,13 +11,14 @@ in
     (import ../networking.nix "karakeep")
     (import ../firewall.nix "karakeep")
 
+    (import ./firewall.nix web)
+    (import ./https.nix web)
+    (import ./nginx.nix web)
     ./secrets.nix
+    ./users.nix
   ];
 
-  options.networking.karakeep = {
-    enable = lib.mkEnableOption "Local Karakeep container";
-    https  = lib.mkEnableOption "HTTPS for Karakeep";
-  };
+  options.networking.karakeep.enable = lib.mkEnableOption "Local Karakeep container";
 
   config = lib.mkIf cfg.enable {
     containers.karakeep = {

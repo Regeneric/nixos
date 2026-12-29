@@ -13,7 +13,6 @@
     ./gpu-screen-recorder.nix
     ./kernel.nix
     ./pam.nix
-    ./pihole.nix
     ./ramdisk.nix
     ./searxng.nix
     ./secure-boot.nix
@@ -23,6 +22,8 @@
     ./udev.nix
     ./udisks.nix
     ./virtualisation.nix
+
+    ./containers
 
     ../../modules
   ];

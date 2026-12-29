@@ -1,0 +1,1 @@
+iifname "@in@" oifname "@out@" ip saddr @source@ ip daddr @destination@ tcp dport @port@ counter return

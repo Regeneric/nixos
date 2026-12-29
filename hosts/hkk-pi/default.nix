@@ -9,13 +9,14 @@
     ./ntp.nix
     ./packages.nix
     ./pam.nix
-    ./pihole.nix
     ./power.nix
     ./secure-boot.nix
     ./sops.nix
     ./ssh.nix
     ./swap.nix
     ./udev.nix
+
+    ./containers
 
     ../../modules
   ];

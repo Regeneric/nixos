@@ -6,6 +6,7 @@ let
     "searchix"
     "miniflux"
     "rssbridge"
+    "karakeep"
   ];
 
   enabled = name: config.networking.${name}.enable or false;
