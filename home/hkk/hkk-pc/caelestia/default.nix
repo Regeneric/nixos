@@ -1,9 +1,13 @@
 {
+  imports = [
+    ./containers.nix
+    ./instant-replay.nix
+    ./peripherals.nix
+  ];
+
   programs.caelestia = {
     # Use Vulkan instead of OpenGL
     systemd.environment = [ "QSG_RHI_BACKEND=vulkan" ];
-
-    extraShellPatches = [ ../../../../patches/caelestia/peripherals.patch ];
 
     # Sidebar only on Acer monitor
     settings.bar = {

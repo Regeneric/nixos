@@ -27,6 +27,7 @@
     ./desktop
     ./networking
     ./pam
+    ./peripherals
     ./plymouth
     ./power
     ./programs

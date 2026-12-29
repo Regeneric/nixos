@@ -1,0 +1,188 @@
+--- a/modules/utilities/Content.qml
++++ b/modules/utilities/Content.qml
+@@ -16,6 +16,6 @@
+     required property matrix4x4 deformMatrix
+ 
+-    readonly property int enabledCards: (idleInhibit.active ? 1 : 0) + (record.active ? 1 : 0) + (toggles.active ? 1 : 0)
+-    readonly property real nonAnimHeight: ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0) + ((record.item as @recorder@)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
++    readonly property int enabledCards: (containers.active ? 1 : 0) + (record.active ? 1 : 0) + (toggles.active ? 1 : 0)
++    readonly property real nonAnimHeight: ((containers.item as Containers)?.nonAnimHeight ?? 0) + ((record.item as @recorder@)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
+ 
+     implicitWidth: layout.implicitWidth
+@@ -29,5 +29,5 @@
+ 
+         Loader {
+-            id: idleInhibit
++            id: containers
+ 
+             Layout.fillWidth: true
+@@ -35,6 +35,7 @@
+             visible: active
+ 
+-            sourceComponent: IdleInhibit {
+-                objectName: "utilitiesKeepAwake"
++            sourceComponent: Containers {
++                objectName: "utilitiesContainers"
++                screenState: root.screenState
+             }
+         }
+--- a/modules/nexus/pages/panels/UtilitiesPanel.qml
++++ b/modules/nexus/pages/panels/UtilitiesPanel.qml
+@@ -67,6 +67,6 @@
+         ToggleRow {
+             first: true
+-            text: Tr.tr("Keep awake")
+-            subtext: Tr.tr("Show the idle inhibitor card")
++            text: "Containers"
++            subtext: "Show the containers card"
+             checked: Config.utilities.cards.keepAwake
+             onToggled: GlobalConfig.utilities.cards.keepAwake = checked
+--- /dev/null
++++ b/modules/utilities/cards/Containers.qml
+@@ -0,0 +1,146 @@
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++import Quickshell.Io
++import Caelestia.Config
++import Caelestia.Scheme
++import qs.components
++
++StyledRect {
++    id: root
++
++    required property ScreenState screenState
++    readonly property var entries: (@entries@)
++    property var states: null
++    property bool expanded: false
++    readonly property int running: entries.filter(e => states?.[e.unit] === "running").length
++    readonly property int failed: entries.filter(e => states?.[e.unit] === "failed").length
++    readonly property real nonAnimHeight: layout.implicitHeight + 2 * Tokens.padding.large
++
++    implicitHeight: nonAnimHeight
++    radius: Tokens.rounding.large
++    color: Colours.tPalette.surfaceContainer
++    clip: true
++
++    Process {
++        id: query
++        command: ["systemctl", "list-units", "--all", "--no-pager", "-o", "json", "container@*.service"]
++        stdout: StdioCollector {
++            onStreamFinished: {
++                try {
++                    const result = {};
++                    for (const u of JSON.parse(text))
++                        result[u.unit] = u.active === "failed" ? "failed" : u.sub;
++                    root.states = result;
++                } catch (e) {
++                    root.states = null;
++                }
++            }
++        }
++        onExited: (code, status) => { if (code !== 0) root.states = null; }
++    }
++
++    Timer {
++        interval: 5000
++        running: root.screenState.utilities && root.entries.length > 0
++        repeat: true
++        triggeredOnStart: true
++        onTriggered: { if (!query.running) query.running = true; }
++    }
++
++    ColumnLayout {
++        id: layout
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.top: parent.top
++        anchors.margins: Tokens.padding.large
++        spacing: Tokens.spacing.small
++
++        Item {
++            Layout.fillWidth: true
++            implicitHeight: header.implicitHeight
++
++            RowLayout {
++                id: header
++                anchors.fill: parent
++                spacing: Tokens.spacing.medium
++
++                StyledRect {
++                    implicitWidth: implicitHeight
++                    implicitHeight: icon.implicitHeight + Tokens.padding.large
++                    radius: Tokens.rounding.full
++                    color: root.failed ? Colours.palette.errorContainer : Colours.palette.secondaryContainer
++                    MaterialIcon {
++                        id: icon
++                        anchors.centerIn: parent
++                        text: "deployed_code"
++                        fontStyle: Tokens.font.icon.large
++                        color: root.failed ? Colours.palette.onErrorContainer : Colours.palette.onSecondaryContainer
++                    }
++                }
++
++                ColumnLayout {
++                    Layout.fillWidth: true
++                    spacing: 0
++                    StyledText { text: "Containers"; font: Tokens.font.body.medium }
++                    StyledText {
++                        text: !root.entries.length ? "No local containers"
++                            : !root.states ? (query.running ? "Checking…" : "Status unavailable")
++                            : root.running + "/" + root.entries.length + " running · " + root.failed + " failed"
++                        color: root.failed ? Colours.palette.error : Colours.palette.onSurfaceVariant
++                    }
++                }
++
++                MaterialIcon { visible: root.entries.length > 0; text: root.expanded ? "expand_less" : "expand_more" }
++            }
++
++            StateLayer {
++                disabled: !root.entries.length
++                radius: Tokens.rounding.medium
++                onClicked: root.expanded = !root.expanded
++            }
++        }
++
++        Repeater {
++            model: root.entries
++            delegate: Item {
++                id: row
++                required property var modelData
++                readonly property string status: root.states?.[modelData.unit] ?? (root.states ? "not loaded" : "unknown")
++                readonly property bool canOpen: status === "running" && !!modelData.url
++
++                visible: root.expanded
++                Layout.fillWidth: true
++                implicitHeight: line.implicitHeight + Tokens.padding.medium
++
++                RowLayout {
++                    id: line
++                    anchors.fill: parent
++                    anchors.leftMargin: Tokens.padding.small
++                    anchors.rightMargin: Tokens.padding.small
++                    spacing: Tokens.spacing.medium
++
++                    StyledRect {
++                        implicitWidth: 8
++                        implicitHeight: 8
++                        radius: 4
++                        color: row.status === "running" ? Colours.palette.primary
++                             : row.status === "failed" ? Colours.palette.error : Colours.palette.outline
++                    }
++                    StyledText { text: row.modelData.name; Layout.fillWidth: true; elide: Text.ElideRight }
++                    StyledText { text: row.status; color: Colours.palette.onSurfaceVariant }
++                    MaterialIcon { text: "open_in_new"; opacity: row.canOpen ? 1 : 0 }
++                }
++
++                StateLayer {
++                    disabled: !row.canOpen
++                    radius: Tokens.rounding.medium
++                    onClicked: Qt.openUrlExternally(row.modelData.url)
++                }
++            }
++        }
++    }
++
++    Behavior on implicitHeight { Anim {} }
++}

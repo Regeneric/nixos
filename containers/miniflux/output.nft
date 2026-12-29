@@ -1,6 +1,7 @@
 chain output {
     type filter hook output priority filter; policy drop;
 
+    @linkRules@
     oifname "lo" accept
     ct state established,related accept
 

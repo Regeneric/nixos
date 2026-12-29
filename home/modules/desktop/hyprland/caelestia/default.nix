@@ -6,11 +6,13 @@ let
 in
 {
   imports = [
+    ./containers.nix
     ./help.nix
     ./instant-replay.nix
     ./keybinds.nix
     ./lock.nix
     ./package.nix
+    ./peripherals.nix
 
     ./theme
   ];

@@ -8,8 +8,6 @@
     ../../modules/udev/saleae-logic-2.nix
   ];
 
-  users.groups.hid = {};
-
   # I2C for screen brightness control
   boot.kernelModules         = [ "i2c-dev" ];
   services.udev.packages     = [ pkgs.ddcutil ];

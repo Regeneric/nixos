@@ -5,6 +5,7 @@ let
     "searxng"
     "searchix"
     "miniflux"
+    "rssbridge"
   ];
 
   enabled = name: config.networking.${name}.enable or false;

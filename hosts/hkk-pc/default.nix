@@ -9,11 +9,12 @@
 
     ./admin-password.nix
     ./audio.nix
-    ./instant-replay.nix
     ./disko.nix
+    ./gpu-screen-recorder.nix
     ./kernel.nix
     ./login-display.nix
     ./pam.nix
+    ./peripherals.nix
     ./power.nix
     ./ramdisk.nix
     ./rescue.nix
@@ -32,7 +33,7 @@
   ];
 
   networking.hostName                 = "hkk-pc";
-  boot.initrd.systemd.emergencyAccess = false; 
+  boot.initrd.systemd.emergencyAccess = false;
   hkk.desktop.environment             = "hyprland";
 
   home-manager = {

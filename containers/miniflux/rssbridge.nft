@@ -1,0 +1,2 @@
+oifname "eth0" ip daddr @address@ tcp dport @port@ counter accept
+    oifname "lo" ct state new tcp dport != 53 meta skuid != @nginxUid@ counter drop

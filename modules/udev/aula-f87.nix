@@ -1,6 +1,8 @@
 { pkgs, ... }:
 
 {
+  users.groups.hid = {};
+
   services.udev.packages = [
     (pkgs.writeTextFile {
       name        = "aula-f87-udev-rules";

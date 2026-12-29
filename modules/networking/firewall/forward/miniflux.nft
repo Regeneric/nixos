@@ -1,6 +1,8 @@
 chain forward {
     type filter hook forward priority -10; policy accept;
 
+    @linkRules@
+
     oifname "ve-miniflux" ct state established,related accept
     oifname "ve-miniflux" counter drop
 

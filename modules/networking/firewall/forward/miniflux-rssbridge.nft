@@ -1,0 +1,3 @@
+# Allow Miniflux to reach RSS-Bridge and permit only replies in reverse.
+iifname "ve-miniflux" oifname "ve-rssbridge" ip saddr @miniflux@ ip daddr @rssbridge@ tcp dport @port@ ct direction original counter accept
+iifname "ve-rssbridge" oifname "ve-miniflux" ip saddr @rssbridge@ ip daddr @miniflux@ tcp sport @port@ ct direction reply ct state established counter accept

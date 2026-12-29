@@ -1,0 +1,46 @@
+web:
+{ config, lib, pkgs, ... }:
+
+let
+  cfg      = config.networking.miniflux;
+  urls     = builtins.attrValues cfg.feeds;
+  manifest = (pkgs.formats.json {}).generate "miniflux-feeds.json" cfg.feeds;
+  unit     = "container@miniflux.service";
+in
+{
+  options.networking.miniflux.feeds = lib.mkOption {
+    type    = lib.types.nullOr (lib.types.attrsOf lib.types.nonEmptyStr);
+    default = null;
+    description = "Feed titles mapped to URLs. Null disables synchronization.";
+  };
+
+  config = lib.mkIf (cfg.enable && cfg.feeds != null) {
+    assertions = [{
+      assertion = lib.length urls == lib.length (lib.unique urls);
+      message   = "networking.miniflux.feeds contains duplicate URLs.";
+    }];
+
+    systemd.services.miniflux-feeds = {
+      description = "Synchronize Miniflux subscriptions";
+      wantedBy    = [ "multi-user.target" unit ];
+      partOf      = [ unit ];
+      after       = [ unit ] ++ lib.optional config.networking.rssbridge.enable "container@rssbridge.service";
+
+      serviceConfig = {
+        Type                     = "oneshot";
+        RemainAfterExit          = true;
+        Restart                  = "on-failure";
+        RestartSec               = "60s";
+        RestartPreventExitStatus = [ 77 ];
+
+        DynamicUser        = true;
+        StateDirectory     = "miniflux-feeds";
+        StateDirectoryMode = "0700";
+        IPAddressDeny      = "any";
+        IPAddressAllow     = config.containers.miniflux.localAddress;
+        EnvironmentFile    = config.sops.templates."miniflux.env".path;
+        ExecStart          = "${pkgs.python3}/bin/python3 -I -B ${./sync.py} ${web.baseURL} ${manifest}";
+      };
+    };
+  };
+}

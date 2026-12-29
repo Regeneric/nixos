@@ -1,0 +1,38 @@
+{ config, lib, ... }:
+
+let
+  cfg         = config.networking.karakeep;
+  hostAddress = config.containers.karakeep.hostAddress;
+  web         = import ./web.nix cfg;
+in
+{
+  imports = [
+    (import ../runtime.nix "karakeep")
+    (import ../networking.nix "karakeep")
+    (import ../firewall.nix "karakeep")
+
+    ./secrets.nix
+  ];
+
+  options.networking.karakeep = {
+    enable = lib.mkEnableOption "Local Karakeep container";
+    https  = lib.mkEnableOption "HTTPS for Karakeep";
+  };
+
+  config = lib.mkIf cfg.enable {
+    containers.karakeep = {
+      hostAddress  = lib.mkDefault "172.20.58.1";
+      localAddress = lib.mkDefault "172.20.58.2";
+
+      config = {
+        imports = [
+          ../logs.nix
+          ./logs.nix
+          (import ./karakeep.nix web)
+        ];
+
+        networking.nameservers = [ hostAddress ];
+      };
+    };
+  };
+}

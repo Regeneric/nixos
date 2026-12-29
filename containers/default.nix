@@ -4,5 +4,7 @@
     ./searxng
     ./searchix
     ./miniflux
+    ./rssbridge
+    ./karakeep
   ];
 }

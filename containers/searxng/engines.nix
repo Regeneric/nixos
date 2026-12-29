@@ -16,6 +16,8 @@ in
     "bing"
     "wiby"
     "yep"
+    "marginalia"
+    "mojeek"
 
     # Images
     "brave.images"
@@ -48,16 +50,35 @@ in
   ];
 
   services.searx.settings.engines = lib.mkDefault [
-    { name = "google";         disabled = false;  }
+    { name = "google";         disabled = false; }
     { name = "yahoo";          disabled = false; }
     { name = "bing";           disabled = false; }
     { name = "brave";          disabled = false; }
-    { name = "wiby";           disabled = true;  }    # !wib
     { name = "yep";            disabled = false; }
     { name = "gitlab";         disabled = false; }
     { name = "nixos wiki";     disabled = false; }
     { name = "wikipedia";      disabled = false; }
     { name = "openstreetmap";  disabled = false; }
+
+
+    { 
+      name       = "marginalia";
+      categories = [ "indie" ];
+      disabled   = false;  
+    }
+
+    { 
+      name       = "mojeek";
+      categories = [ "indie" ];
+      disabled   = false;  
+    }
+
+    {
+      name       = "wiby";
+      categories = [ "indie" ];
+      disabled   = false;
+    }
+
 
     {
       name       = "boardreader";

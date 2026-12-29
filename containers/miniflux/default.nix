@@ -11,9 +11,11 @@ in
     (import ../networking.nix "miniflux")
     (import ../firewall.nix "miniflux")
 
+    (import ./feeds.nix web)
     ./firewall.nix
     (import ./https.nix web)
     (import ./nginx.nix web)
+    ./rssbridge.nix
     ./secrets.nix
   ];
 

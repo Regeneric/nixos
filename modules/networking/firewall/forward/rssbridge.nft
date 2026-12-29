@@ -1,0 +1,18 @@
+chain forward {
+    type filter hook forward priority -10; policy accept;
+
+    @linkRules@
+
+    oifname "ve-rssbridge" ct state established,related accept
+    oifname "ve-rssbridge" counter drop
+
+    iifname "ve-rssbridge" oifname "ve-*" counter drop
+    iifname "ve-rssbridge" ip daddr {
+        0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8,
+        169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16,
+        198.18.0.0/15, 224.0.0.0/4, 240.0.0.0/4
+    } counter drop
+
+    iifname "ve-rssbridge" ip saddr @localAddress@ tcp dport 443 counter accept
+    iifname "ve-rssbridge" counter drop
+}

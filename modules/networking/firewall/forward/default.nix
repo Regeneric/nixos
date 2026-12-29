@@ -1,33 +1,32 @@
 { config, lib, ... }:
 
 let
-  searxng  = config.networking.searxng.enable or false;
+  enabled = name: config.networking.${name}.enable or false;
+  address = name: config.containers.${name}.localAddress;
 
-  searchix = config.networking.searchix.enable or false;
-  port     = if config.networking.searchix.https then "443" else "80";
-
-  miniflux = config.networking.miniflux.enable or false;
-
-  linkRules = lib.optionalString (searxng && searchix) (
+  link = from: to: file: lib.optionalString (enabled from && enabled to) (
     lib.replaceStrings
-      [ "@searxng@" "@searchix@" "@port@" ]
-      [ config.containers.searxng.localAddress config.containers.searchix.localAddress port ]
-      (builtins.readFile ./searxng-searchix.nft)
+      [ "@${from}@" "@${to}@" "@port@" ]
+      [ (address from) (address to) (if config.networking.${to}.https then "443" else "80") ]
+      (builtins.readFile file)
   );
 
-  table = name: file: {
-    family = lib.mkDefault "inet";
+  search = link "searxng" "searchix" ./searxng-searchix.nft;
+  feeds  = link "miniflux" "rssbridge" ./miniflux-rssbridge.nft;
 
+  table = name: file: rules: lib.mkIf (enabled name) {
+    family = lib.mkDefault "inet";
     content = lib.replaceStrings
       [ "@localAddress@" "@linkRules@" ]
-      [ config.containers.${name}.localAddress linkRules ]
+      [ (address name) rules ]
       (builtins.readFile file);
   };
 in
 {
   networking.nftables.tables = {
-    hkk_searxng  = lib.mkIf searxng (table "searxng" ./searxng.nft);
-    hkk_searchix = lib.mkIf searchix (table "searchix" ./searchix.nft);
-    hkk_miniflux = lib.mkIf miniflux (table "miniflux" ./miniflux.nft);
+    hkk_searxng   = table "searxng" ./searxng.nft search;
+    hkk_searchix  = table "searchix" ./searchix.nft search;
+    hkk_miniflux  = table "miniflux" ./miniflux.nft feeds;
+    hkk_rssbridge = table "rssbridge" ./rssbridge.nft feeds;
   };
 }
