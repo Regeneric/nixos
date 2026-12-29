@@ -20,6 +20,7 @@ let
     "hl.dsp.window.float({ action = \"toggle\" })" = win "Toggle floating";
     "hl.dsp.exit()" = entry "Session" "Exit session";
     "desks.empty"   = desk "First empty workspace pair";
+    "hl.dsp.workspace.toggle_special(\"special\")" = desk "Toggle special workspace";
   };
 
   describe = expr:
@@ -66,7 +67,11 @@ let
     let
       key  = builtins.head b._args;
       expr = builtins.unsafeDiscardStringContext ((builtins.elemAt b._args 1).expr or "");
-    in { inherit key; } // (labels.${key} or (describe expr));
+    in {
+      key = lib.concatStringsSep " + " (map (part:
+        { "code:20" = "-"; "code:21" = "="; }.${part} or part
+      ) (lib.splitString " + " key));
+    } // (labels.${key} or (describe expr));
 
   rows = map row (hypr.settings.bind or []);
 in

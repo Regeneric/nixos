@@ -1,3 +1,4 @@
 {
-  hkk.secureBoot.tpm.enable = true;
+  hkk.secureBoot.tpm.enable           = true;
+  boot.lanzaboote.measuredBoot.strict = true;
 }

@@ -862,6 +862,14 @@ case $cmd in
     repo=$(realpath -e -- "${repo:-.}")
     [[ -f $repo/flake.nix ]] || fail 'Missing flake.nix'
 
+    lock_host=$host
+    if [[ $host == hkk-rescue ]]; then lock_host=hkk-pc; fi
+    lock="$repo/hosts/$lock_host/flake.lock"
+    [[ -f $lock && -s $lock && ! -L $lock ]] ||
+      fail "Missing or unsafe $lock. For a new host run hkk-update --init $lock_host"
+    jq -e '.nodes[.root].inputs | type == "object"' "$lock" >/dev/null ||
+      fail "Invalid lock file: $lock"
+
     check_pending
     before=$(state)
 
@@ -872,7 +880,8 @@ case $cmd in
 
     new_tx "$cmd" "$host" "$head" "$dirty" "$before" flake
 
-    nix build --no-update-lock-file --out-link "$roots/target" "$repo#nixosConfigurations.$host.config.system.build.toplevel"
+    nix build --no-update-lock-file --reference-lock-file "$lock" \
+      --out-link "$roots/target" "$repo#nixosConfigurations.$host.config.system.build.toplevel"
 
     target=$(readlink -e "$roots/target")
     sync -f "$GCROOTS"

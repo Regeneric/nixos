@@ -74,6 +74,23 @@ changes=$(repo_git status --porcelain --untracked-files=all --ignored)
 [[ -z $changes ]] || die 'Flake files differ from the selected commit. Commit local changes before running the installer.'
 printf 'Verified master at %s. Upstream: origin/master.\n' "$commit"
 
+# Disko and nixos-install both use systems.nix with builtins.getFlake.
+# Evaluate a private checkout and install the original verified repository.
+lock="$repo/hosts/$host/flake.lock"
+[[ -s $lock && -f $lock && ! -L $lock && ! -L $repo/hosts/$host ]] ||
+  die "Missing or unsafe hosts/$host/flake.lock. Run hkk-update --init $host before installation."
+jq -e '.nodes[.root].inputs | type == "object"' "$lock" >/dev/null ||
+  die "Invalid hosts/$host/flake.lock."
+pinned=$(mktemp -d /run/hkk-flake.XXXXXXXX)
+trap 'rm -rf -- "$work" "$pinned"' EXIT
+git clone --quiet --local -- "$repo" "$pinned"
+[[ $(git -C "$pinned" rev-parse HEAD) == "$commit" ]] || die 'Installation revision mismatch.'
+[[ -f $pinned/flake.lock && ! -L $pinned/flake.lock ]] || die 'Unsafe root lock.'
+cp -- "$lock" "$pinned/flake.lock"
+nix --extra-experimental-features 'nix-command flakes' flake metadata \
+  --no-update-lock-file --json "git+file://$pinned" >/dev/null ||
+  die "Update hosts/$host/flake.lock before installation."
+
 # Snapshot passphrases outside the checkout before the share can disappear.
 # Disko reads one line via echo -n, which also interprets option-only strings.
 luks_dir=/run/host-secrets/luks
@@ -96,7 +113,7 @@ fi
 
 # Realise only the selected host's Disko script and public installation data.
 plan=$(nix --extra-experimental-features 'nix-command flakes' build --impure --out-link "$work/plan" \
-  --print-out-paths --file "$repo/packages/hkk-install/plan.nix" --argstr luksFiles "${luks_files[*]}" "$host")
+  --print-out-paths --file "$pinned/packages/hkk-install/plan.nix" --argstr luksFiles "${luks_files[*]}" "$host")
 jq -e --arg host "$host" --arg system "$platform" '
   .host == $host and .system == $system and
   (.disks | length > 0) and (.encrypted | length > 0) and (.secrets | length > 0)
@@ -231,9 +248,11 @@ installed_commit=$(git -C "$target" rev-parse --verify HEAD)
 [[ $installed_commit == "$commit" ]] || die 'Installed Git revision mismatch.'
 
 echo 'Building and installing NixOS on the target disk.'
-install_args=(--root /mnt --file "$target/packages/hkk-install/systems.nix" --attr "$host"
+install_args=(--root /mnt --file "$pinned/packages/hkk-install/systems.nix" --attr "$host"
   --option extra-experimental-features 'nix-command flakes' --no-root-password --no-channel-copy)
 if ! nixos-install "${install_args[@]}"; then
+  # Keep only the pinned source for a retry. The EXIT trap still clears secrets.
+  trap 'rm -rf -- "$work"' EXIT
   echo 'Disks are prepared. Do not format again. Retry from this live session with:' >&2
   printf 'sudo nixos-install' >&2
   printf ' %q' "${install_args[@]}" >&2

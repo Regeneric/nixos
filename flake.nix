@@ -139,12 +139,16 @@
       {
         # Repo specific VSCodium extensions
         default = pkgs.mkShellNoCC {
-          packages = [ codium ];
+          packages = [ codium self.packages.${system}.hkk-update ];
         };
         # Dev environments can be added here
       } // (import ./development/rpi-pico { inherit lib pkgs; })
     );
 
+
+    packages.aarch64-linux.hkk-update = import ./packages/hkk-update {
+      pkgs = nixpkgs.legacyPackages.aarch64-linux;
+    };
 
     packages.aarch64-linux.hkk-install = import ./packages/hkk-install {
       inherit self;
@@ -152,6 +156,9 @@
     };
 
     packages.x86_64-linux = {
+      hkk-update = import ./packages/hkk-update {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      };
       hkk-install = import ./packages/hkk-install { inherit self; };
       hkk-restore = import ./packages/hkk-restore {
         pkgs = nixpkgs.legacyPackages.x86_64-linux;

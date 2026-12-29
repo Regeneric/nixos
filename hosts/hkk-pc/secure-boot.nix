@@ -1,7 +1,8 @@
 { lib, ... }:
 
 { 
-  hkk.secureBoot.tpm.enable = true;
+  hkk.secureBoot.tpm.enable           = true;
+  boot.lanzaboote.measuredBoot.strict = true;
 
   # This firmware measures the separator and both EFI images into PCR 4
   # without a separate EFI action event (350-action-efi-application).

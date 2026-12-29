@@ -12,6 +12,17 @@ let
     _args = [ keys (lib.generators.mkLuaInline action) { mouse = true; } ];
   };
 
+  resize = keys: x: y: label: { inherit keys x y label; };
+  resizeBinds = [
+    (resize "SUPER + code:20"         (-100) 0      "Decrease window width")
+    (resize "SUPER + code:21"         100    0      "Increase window width")
+    (resize "SUPER + SHIFT + code:20" 0      (-100) "Decrease window height")
+    (resize "SUPER + SHIFT + code:21" 0      100    "Increase window height")
+  ];
+
+  resizeBind = b: bind b.keys
+    "hl.dsp.window.resize({ x = ${toString b.x}, y = ${toString b.y}, relative = true })";
+
   workspaceBinds = lib.concatMap (id:
     let
       key = if id == 10 then "0" else toString id;
@@ -39,6 +50,13 @@ in
     ] ++ workspaceBinds;
   };
 
+  config.hkk.hyprland.shortcutLabels = lib.mkIf hypr.enable (
+    builtins.listToAttrs (map (b: lib.nameValuePair b.keys {
+      group = "Windows";
+      inherit (b) label;
+    }) resizeBinds)
+  );
+
   config.wayland.windowManager.hyprland.settings.bind = lib.mkIf hypr.enable ([
     # Applications
     (bind "SUPER + T" ''hl.dsp.exec_cmd("${desktop.terminal}")'')       # Terminal
@@ -47,6 +65,9 @@ in
     # Window and session
     (bind "SUPER + Q" "hl.dsp.window.close()")
     (bind "SUPER + SHIFT + M" "hl.dsp.exit()")
+
+    # Special workspace
+    (bind "ALT + SHIFT + T" "hl.dsp.workspace.toggle_special(\"special\")")
 
     # Floating and mouse controls
     (bind "SUPER + V" "hl.dsp.window.float({ action = \"toggle\" })")   # Switch between tiled and floating window
@@ -64,5 +85,5 @@ in
     (bind "SUPER + SHIFT + Right" ''hl.dsp.window.move({ direction = "right" })'')    # Move window to the righ
     (bind "SUPER + SHIFT + Up"    ''hl.dsp.window.move({ direction = "up" })'')       # Move window to the top
     (bind "SUPER + SHIFT + Down"  ''hl.dsp.window.move({ direction = "down" })'')     # Move window to the bottom
-  ] ++ config.hkk.hyprland.workspaceBinds);
+  ] ++ map resizeBind resizeBinds ++ config.hkk.hyprland.workspaceBinds);
 }

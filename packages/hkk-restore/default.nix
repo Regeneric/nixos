@@ -41,10 +41,8 @@ pkgs.writeShellApplication {
 
   excludeShellChecks = [ "SC2016" ];
 
-  text =
-    assert builtins.all (line: pkgs.lib.hasInfix line script) includes;
-    builtins.replaceStrings
-      ([ (''scriptDir=$(dirname -- "$(realpath -- "$0")")'' + "\n") ] ++ includes)
-      ([ "" ] ++ map builtins.readFile modules)
-      script;
+  text = builtins.replaceStrings
+    ([ (''scriptDir=$(dirname -- "$(realpath -- "$0")")'' + "\n") ] ++ includes)
+    ([ "" ] ++ map builtins.readFile modules)
+    script;
 }

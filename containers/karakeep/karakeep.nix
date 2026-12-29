@@ -1,5 +1,5 @@
 web:
-{ pkgs, ... }:
+{ ... }:
 
 {
   imports = [
@@ -10,10 +10,6 @@ web:
   services.karakeep = {
     enable          = true;
     environmentFile = "/run/karakeep.env";
-
-    package = pkgs.karakeep.override {
-      pnpm_11_27_0 = pkgs.pnpm_11;
-    };
 
     extraEnvironment = {
       HOSTNAME             = web.address;

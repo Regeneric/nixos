@@ -1,26 +1,7 @@
 --- a/nix/modules/lanzaboote.nix
 +++ b/nix/modules/lanzaboote.nix
-@@ -49,8 +49,12 @@
-       ${lib.concatStringsSep "\n" (map mkInstallCommand efiSysMountPoints)}
-     ''
-     + lib.optionalString cfg.measuredBoot.enable ''
--      echo "Predicting the PCR state for future boots..."
--      ${makePolicyCommand}
-+      if [ -e ${lib.escapeShellArg (toString cfg.measuredBoot.pcrlockPolicy)} ]; then
-+        echo "Predicting the PCR state for future boots..."
-+        ${makePolicyCommand}
-+      else
-+        echo "Initial TPM policy will be created on first boot."
-+      fi
-     ''
-   );
- 
-@@ -85,9 +89,18 @@
-       "--components=${cfg.measuredBoot.pcrlockDirectory}"
-       "--policy=${cfg.measuredBoot.pcrlockPolicy}"
-       "--location=770"
-+      "--strict=yes"
-     ]
+@@ -102,6 +102,14 @@
+     ++ lib.optional strict "--strict=yes"
      ++ lib.map (pcr: "--pcr=${toString pcr}") cfg.measuredBoot.pcrs
    );
 +  bootMakePolicyCommand = pkgs.writeShellScript "pcrlock-make-policy" ''
@@ -34,7 +15,7 @@
  in
  {
    imports = [
-@@ -502,9 +515,10 @@
+@@ -545,9 +553,10 @@
        # credential to the ESP if you're not using an automounted ESP.
        after = [ "local-fs.target" ];
  
