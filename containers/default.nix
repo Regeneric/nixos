@@ -1,5 +1,6 @@
 {
   imports = [
+    ./beszel
     ./pihole
     ./searxng
     ./searchix

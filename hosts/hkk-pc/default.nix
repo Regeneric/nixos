@@ -9,9 +9,11 @@
 
     ./admin-password.nix
     ./audio.nix
+    ./bluetooth.nix
     ./coolercontrol.nix
     ./disko.nix
     ./game-mode.nix
+    ./gamepads.nix
     ./gpu-screen-recorder.nix
     ./kernel.nix
     ./login-display.nix

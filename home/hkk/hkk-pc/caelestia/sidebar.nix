@@ -3,7 +3,7 @@
     # Sidebar only on Acer monitor
     settings.bar = {
       activeWindow.compact = true;
-      excludedScreens = [ "^HDMI-A-2$" ];
+      excludedScreens      = [ "^HDMI-A-2$" ];
 
       statusIcons = [
         { id = "lockStatus"; enabled = true;  }

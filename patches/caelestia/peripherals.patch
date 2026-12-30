@@ -1,16 +1,60 @@
 --- /dev/null
 +++ b/services/Peripherals.qml
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,85 @@
 +pragma Singleton
 +
 +import QtQuick
 +import Quickshell
++import Quickshell.Bluetooth
 +import Quickshell.Io
++import Quickshell.Services.UPower
++import qs.utils
 +
 +Singleton {
 +    id: root
 +
-+    property var levels: ({})
++    property var localLevels: ({})
++    readonly property var levels: {
++        return collect(localLevels, Bluetooth.devices.values, UPower.devices.values);
++    }
++
++    function collect(local, bluetooth, power) {
++        const result = Object.assign({}, local);
++        for (const d of power) {
++            if (!d.ready || !d.isPresent || !(d.percentage >= 0 && d.percentage <= 1))
++                continue;
++            if (d.type !== UPowerDeviceType.GamingInput && !/xbox.*(controller|gamepad)/i.test(d.model))
++                continue;
++            if (d.state === UPowerDeviceState.Unknown && d.percentage === 0)
++                continue;
++
++            const mac = d.nativePath.match(/(?:[0-9a-f]{2}[:_-]){5}[0-9a-f]{2}/i);
++            const key = mac ? "bt:" + mac[0].replace(/[-_]/g, ":").toUpperCase() : "power:" + d.nativePath;
++            result[key] = {
++                name: d.model || "Gamepad",
++                icon: "sports_esports",
++                level: Math.round(d.percentage * 100),
++                charging: d.state === UPowerDeviceState.Charging
++            };
++        }
++
++        for (const d of bluetooth) {
++            if (!d.connected || !d.batteryAvailable)
++                continue;
++            const gamepad = d.icon === "input-gaming" || /xbox.*(controller|gamepad)/i.test(d.name);
++            const icon = gamepad ? "sports_esports" : Icons.getBluetoothIcon(d.icon);
++            if (!gamepad && !["headphones", "mouse", "keyboard"].includes(icon))
++                continue;
++            const key = "bt:" + d.address.toUpperCase();
++            result[key] = {
++                name: d.name || result[key]?.name || (gamepad ? "Gamepad" : d.address),
++                charging: result[key]?.charging ?? false,
++                icon: icon,
++                level: Math.round(d.battery * 100)
++            };
++        }
++        return result;
++    }
 +    property string selected
 +    readonly property var names: ({
 +        mouse: "Logitech PRO X 2",
@@ -22,7 +66,7 @@
 +        if (!d) return "";
 +        const percent = d.level >= 0 ? d.level + "%" : "";
 +        const status = d.charging ? "Charging " : "";
-+        return names[selected] + " · " + (status + percent).trim();
++        return (d.name || names[selected]) + " · " + (status + percent).trim();
 +    }
 +
 +    FileView {
@@ -31,8 +75,8 @@
 +        watchChanges: true
 +        printErrors: false
 +        onFileChanged: reload()
-+        onLoaded: root.levels = JSON.parse(text())
-+        onLoadFailed: root.levels = ({})
++        onLoaded: root.localLevels = JSON.parse(text())
++        onLoadFailed: root.localLevels = ({})
 +    }
 +
 +    Timer {
@@ -44,10 +88,11 @@
 +}
 --- /dev/null
 +++ b/modules/bar/components/PeripheralIcons.qml
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,50 @@
 +pragma ComponentBehavior: Bound
 +
 +import QtQuick
++import Quickshell
 +import Caelestia.Config
 +import Caelestia.Scheme
 +import qs.components
@@ -66,7 +111,7 @@
 +        anchors.centerIn: parent
 +
 +        Repeater {
-+            model: ["mouse", "keyboard", "headphones"]
++            model: ScriptModel { values: Object.keys(Peripherals.levels) }
 +
 +            MaterialIcon {
 +                required property string modelData
@@ -77,7 +122,7 @@
 +                horizontalAlignment: Text.AlignHCenter
 +                topPadding: Tokens.spacing.extraSmall
 +                bottomPadding: topPadding
-+                text: modelData
++                text: device?.icon ?? modelData
 +                color: device?.charging ? Colours.palette.primary
 +                     : device?.level < 20 ? Colours.palette.error : Colours.palette.secondary
 +
@@ -151,3 +196,11 @@
 +        Popout {
              name: "battery"
              sourceComponent: Battery {}
+--- a/utils/Icons.qml
++++ b/utils/Icons.qml
+@@ -91,4 +91,5 @@
+     readonly property var bluetoothIconRules: [
++        [["input-gaming"], "sports_esports"],
+         [["headset", "headphones"], "headphones"],
+         [["audio"], "speaker"],
+         [["phone"], "smartphone"],

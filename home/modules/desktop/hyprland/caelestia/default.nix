@@ -15,6 +15,7 @@ in
     ./keybinds.nix
     ./lock.nix
     ./night-light.nix
+    ./notifications.nix
     ./package.nix
     ./paired-workspaces.nix
     ./peripherals.nix
@@ -32,12 +33,25 @@ in
     enable     = lib.mkDefault true;
     cli.enable = lib.mkDefault true;
 
+    extraShellPatches = lib.mkAfter [
+      ../../../../../patches/caelestia/notifications.patch
+    ];
+
     systemd = {
       enable = lib.mkDefault true;
       target = lib.mkDefault "hyprland-session.target";
     };
 
-    settings.session.commands.logout = lib.mkDefault [ (lib.getExe pkgs.hyprshutdown) ];
+    settings.bar.tray.hiddenIcons    = [ "blueman" ];
+    settings.session.commands.logout = lib.mkDefault [
+      (lib.getExe' pkgs.systemd "systemd-run")
+      "--user"
+      "--scope"
+      "--collect"
+      "--quiet"
+      "--"
+      (lib.getExe pkgs.hyprshutdown)
+    ];
 
     settings.general = {
       apps = {

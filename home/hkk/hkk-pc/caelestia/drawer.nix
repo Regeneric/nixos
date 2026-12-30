@@ -6,16 +6,10 @@
 
     settings.launcher = {
       favouriteApps = [ 
+        "brave-origin" 
         "vesktop" 
-        "spotify" 
-        "brave-origin"
         "steam"
-        "virt-manager"
-        "coolercontrol"
-        "filelight"
-        "saleae-logic-2"
-        "org.sigrok.PulseView"
-        "codium"
+        "spotify"
       ];
 
       hiddenApps = [ 
@@ -28,8 +22,11 @@
         "thunar-settings"
         "qt5ct"
         "vim"
+        "org.kde.kwalletmanager"
+        "com.saivert.pwvucontrol"
 
-        "2299900"    # Felvidek - Steam App ID
+        # "2299900"   # Felvidek - Steam App ID
+        "steam://"    # All Steam games shortcuts
       ];
 
       maxShown = 7;

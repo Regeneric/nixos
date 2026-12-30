@@ -1,0 +1,62 @@
+--- a/src/components/routes/system/charts/sensor-charts.tsx
++++ b/src/components/routes/system/charts/sensor-charts.tsx
+@@ -9,4 +9,7 @@
+ import { useStore } from "@nanostores/react"
+ import { useRef, useMemo, useState, useEffect } from "react"
++
++const { sensorLabels, fanLabels, sensorFallbacks } = JSON.parse(import.meta.env.VITE_SENSOR_LABELS) as Record<string, Record<string, string>>
++const fallbackKeys = new Map(Object.entries(sensorFallbacks).map(([key, fallback]) => [fallback, key]))
+ 
+ export function BatteryChart({
+@@ -134,6 +137,8 @@
+ 			const t = data.stats?.t
+ 			if (!t) continue
+-			for (const key of Object.keys(t)) {
+-				tempSums[key] = (tempSums[key] ?? 0) + t[key]
++			for (const raw of Object.keys(t)) {
++				const key = fallbackKeys.get(raw) ?? raw
++				if (raw !== key && t[key] != null) continue
++				tempSums[key] = (tempSums[key] ?? 0) + t[raw]
+ 			}
+ 		}
+@@ -144,5 +149,5 @@
+ 			const key = sorted[i]
+ 			colorMap[key] = `hsl(${((i * 360) / sorted.length) % 360}, 60%, 55%)`
+-			dataKeys[key] = (d: SystemStatsRecord) => d.stats?.t?.[key]
++			dataKeys[key] = (d: SystemStatsRecord) => d.stats?.t?.[key] ?? d.stats?.t?.[sensorFallbacks[key]]
+ 		}
+ 		return { colorMap, dataKeys, sortedKeys: sorted }
+@@ -151,4 +156,5 @@
+ 	const dataPoints = useMemo(() => {
+ 		return sortedKeys.map((key) => {
++			const label = sensorLabels[key] ?? key
+ 			const filterTerms = filter
+ 				? filter
+@@ -157,8 +163,8 @@
+ 						.filter((term) => term.length > 0)
+ 				: []
+-			const filtered = filterTerms.length > 0 && !filterTerms.some((term) => key.toLowerCase().includes(term))
++			const filtered = filterTerms.length > 0 && !filterTerms.some((term) => label.toLowerCase().includes(term))
+ 			const strokeOpacity = filtered ? 0.1 : 1
+ 			return {
+-				label: key,
++				label,
+ 				dataKey: dataKeys[key],
+ 				color: colorMap[key],
+@@ -295,4 +301,5 @@
+ 	const dataPoints = useMemo(() => {
+ 		return sortedKeys.map((key) => {
++			const label = fanLabels[key] ?? key
+ 			const filterTerms = filter
+ 				? filter
+@@ -301,8 +308,8 @@
+ 						.filter((term) => term.length > 0)
+ 				: []
+-			const filtered = filterTerms.length > 0 && !filterTerms.some((term) => key.toLowerCase().includes(term))
++			const filtered = filterTerms.length > 0 && !filterTerms.some((term) => label.toLowerCase().includes(term))
+ 			const strokeOpacity = filtered ? 0.1 : 1
+ 			return {
+-				label: key,
++				label,
+ 				dataKey: dataKeys[key],
+ 				color: colorMap[key],

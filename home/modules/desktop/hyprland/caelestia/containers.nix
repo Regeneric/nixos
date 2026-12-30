@@ -10,6 +10,7 @@ let
     rssbridge = "RSS Bridge";
     searchix  = "Searchix";
     searxng   = "SearXNG";
+    beszel    = "Beszel";
   };
 
   entries = lib.mapAttrsToList (id: c:

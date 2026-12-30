@@ -1,0 +1,112 @@
+--- a/agent/gpu_amd_linux.go
++++ b/agent/gpu_amd_linux.go
+@@ -473,7 +473,7 @@
+ 		if name, found, done := getCachedAmdgpuName(id, revision); found {
+ 			return name
+ 		} else if !done {
+-			if name, exact, ok := lookupAmdgpuNameInFile(id, revision, "/usr/share/libdrm/amdgpu.ids"); ok {
++			if name, exact, ok := lookupAmdgpuNameInFile(id, revision, "@amdIds@"); ok {
+ 				cacheAmdgpuName(id, revision, name, exact)
+ 				return normalizeAmdgpuName(name)
+ 			}
+--- a/agent/gpu_intel.go
++++ b/agent/gpu_intel.go
+@@ -34,7 +34,7 @@
+ 	id := "i0" // prefix with i to avoid conflicts with nvidia card ids
+ 	gpuData, ok := gm.GpuDataMap[id]
+ 	if !ok {
+-		gpuData = &system.GPUData{Name: "GPU", Engines: make(map[string]float64)}
++		gpuData = &system.GPUData{Name: intelTopName("/sys/class/drm"), Engines: make(map[string]float64)}
+ 		gm.GpuDataMap[id] = gpuData
+ 	}
+ 
+--- a/agent/gpu_intel_sysfs_linux.go
++++ b/agent/gpu_intel_sysfs_linux.go
+@@ -276,5 +276,8 @@
+ 	if name, err := utils.ReadStringFileLimited(filepath.Join(devicePath, "name"), 128); err == nil && strings.TrimSpace(name) != "" {
+ 		return strings.TrimSpace(name)
+ 	}
++	if name := intelPCIName(devicePath); name != "" {
++		return name
++	}
+ 	return fmt.Sprintf("Intel GPU %s", filepath.Base(cardPath))
+ }
+--- a/agent/gpu_nvtop.go
++++ b/agent/gpu_nvtop.go
+@@ -209,6 +209,9 @@
+ 	if devicePath == "" {
+ 		return "GPU"
+ 	}
++	if name := intelPCIName(devicePath); name != "" {
++		return name
++	}
+ 	id, err := utils.ReadStringFileLimited(filepath.Join(devicePath, "device"), 64)
+ 	if err != nil {
+ 		return "GPU"
+--- /dev/null
++++ b/agent/gpu_pci.go
+@@ -0,0 +1,64 @@
++package agent
++
++import (
++	"bufio"
++	"os"
++	"path/filepath"
++	"strings"
++	"sync"
++
++	"github.com/henrygd/beszel/agent/utils"
++)
++
++// Read only Intel device entries, once. Subsystems have two leading tabs.
++var intelPCINames = sync.OnceValue(func() map[string]string {
++	f, err := os.Open("@pciIds@")
++	if err != nil {
++		return nil
++	}
++	defer f.Close()
++	names := make(map[string]string)
++	inIntel := false
++	s := bufio.NewScanner(f)
++	for s.Scan() {
++		line := s.Text()
++		if line == "" || line[0] == '#' {
++			continue
++		}
++		if line[0] != '\t' {
++			if inIntel {
++				break
++			}
++			inIntel = strings.HasPrefix(line, "8086 ")
++		} else if inIntel && len(line) > 6 && line[1] != '\t' {
++			names[line[1:5]] = "Intel " + strings.TrimSpace(line[5:])
++		}
++	}
++	return names
++})
++
++func intelPCIName(devicePath string) string {
++	id := utils.ReadStringFile(filepath.Join(devicePath, "device"))
++	return intelPCINames()[strings.TrimPrefix(strings.ToLower(id), "0x")]
++}
++
++// intel_gpu_top doesn't associate its sample with a DRM card.
++func intelTopName(root string) string {
++	paths, _ := filepath.Glob(filepath.Join(root, "card*", "device", "vendor"))
++	var device string
++	for _, path := range paths {
++		if utils.ReadStringFile(path) != "0x8086" {
++			continue
++		}
++		if device != "" {
++			return "GPU"
++		}
++		device = filepath.Dir(path)
++	}
++	if device != "" {
++		if name := intelPCIName(device); name != "" {
++			return name
++		}
++	}
++	return "GPU"
++}

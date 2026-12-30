@@ -29,7 +29,9 @@ let
 
   screenshot = target: edit: label:
     let
-      mode = target + lib.optionalString edit " --edit";
+      mode = target
+        + lib.optionalString edit " --edit"
+        + lib.optionalString (!config.programs.caelestia.notifications.screenshots) " --quiet";
     in {
       group = "Screenshots";
       inherit label;

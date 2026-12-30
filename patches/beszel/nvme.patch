@@ -1,0 +1,24 @@
+--- a/sensors_linux.go
++++ b/sensors_linux.go
+@@ -19,4 +19,6 @@
+ 	hostTemperatureScale = 1000.0
+ )
++
++var nvmeKeys = map[string]string{@keys@}
+ 
+ func TemperaturesWithContext(ctx context.Context) ([]TemperatureStat, error) {
+@@ -104,4 +106,14 @@
+ 		}
+ 
++		if strings.TrimSpace(string(raw)) == "nvme" {
++			model, _ := os.ReadFile(filepath.Join(directory, "device", "model"))
++			id := strings.TrimSpace(string(model)) + "/" + label
++			if key := nvmeKeys[id]; key != "" {
++				name = key
++			} else {
++				name = "nvme_" + strings.ReplaceAll(id, "/", "_")
++			}
++		}
++
+ 		// Get the temperature reading
+ 		if raw, err = os.ReadFile(file); err != nil {

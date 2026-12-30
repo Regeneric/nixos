@@ -1,0 +1,14 @@
+--- a/services/Notifs.qml
++++ b/services/Notifs.qml
+@@ -62,5 +62,11 @@
+         extraHints: ["x-caelestia-actions"]
+ 
+-        onNotification: notif => store.add(notif, root.shouldShowPopup())
++        onNotification: notif => {
++            const blocked = @blockedApps@;
++            if (blocked.includes(notif.desktopEntry.toLowerCase())
++                    || blocked.includes(notif.appName.toLowerCase()))
++                return;
++            store.add(notif, root.shouldShowPopup());
++        }
+     }

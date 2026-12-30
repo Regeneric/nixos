@@ -47,7 +47,7 @@ async def offer(bus, key, status):
     title = "Wi-Fi sign-in detected"
 
     if status == LIMITED:
-        title = "Limited Wi-Fi connectivity — sign-in may be required"
+        title = "Limited Wi-Fi connectivity - sign-in may be required"
 
     # Request explicit user consent.
     rc, answer = await command(
@@ -55,8 +55,8 @@ async def offer(bus, key, status):
         "--app-name=Wi-Fi",
         "--icon=network-wireless",
         "--expire-time=60000",
-        "--action=allow=Use network DNS",
-        "--action=keep=Keep Pi-hole",
+        "--action=allow=Wi-Fi DNS",
+        "--action=keep=Pi-hole",
         title,
         (
             "Use this Wi-Fi network's DNS for all public "

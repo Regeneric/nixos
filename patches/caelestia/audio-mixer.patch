@@ -16,7 +16,7 @@
  
  Item {
      id: root
-@@ -104,6 +106,161 @@
+@@ -104,6 +106,157 @@
          }
  
          IconTextButton {
@@ -28,6 +28,10 @@
 +            Layout.topMargin: Tokens.spacing.medium
 +            inactiveColour: Colours.palette.primaryContainer
 +            inactiveOnColour: Colours.palette.onPrimaryContainer
++            disabled: streams.count === 0
++            disabledColour: Colours.palette.secondary
++            disabledOnColour: Colours.palette.onSecondary
++            onDisabledChanged: if (disabled) expanded = false
 +            verticalPadding: Tokens.padding.extraSmall
 +            text: Tr.tr("Audio mixer")
 +            icon: expanded ? "expand_less" : "expand_more"
@@ -38,7 +42,7 @@
 +            id: streams
 +
 +            Layout.fillWidth: true
-+            implicitHeight: mixer.expanded ? (count ? Math.min(contentHeight, 200) : 36) : 0
++            implicitHeight: mixer.expanded ? Math.min(contentHeight, 200) : 0
 +            visible: implicitHeight > 0
 +            clip: true
 +            spacing: Tokens.spacing.small
@@ -65,14 +69,6 @@
 +
 +            Behavior on implicitHeight { Anim {} }
 +            StyledScrollBar.vertical: StyledScrollBar { flickable: streams }
-+
-+            StyledText {
-+                anchors.centerIn: parent
-+                visible: streams.count === 0
-+                text: Tr.tr("No apps playing audio")
-+                color: Colours.palette.onSurfaceVariant
-+                font: Tokens.font.body.small
-+            }
 +
 +            delegate: RowLayout {
 +                id: row

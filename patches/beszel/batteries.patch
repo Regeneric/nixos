@@ -1,0 +1,120 @@
+--- a/agent/system.go
++++ b/agent/system.go
+@@ -164,6 +164,7 @@
+ 			systemStats.Battery = [2]uint8{primary.Percent, primary.State}
+ 		}
+ 	}
++	systemStats.Batteries = battery.WithPeripherals(systemStats.Batteries)
+ 
+ 	// cpu metrics
+ 	cpuMetrics, err := getCpuMetrics(cacheTimeMs, a.forceUseCgroup)
+--- /dev/null
++++ b/agent/battery/peripherals.go
+@@ -0,0 +1,107 @@
++package battery
++
++import (
++	"context"
++	"encoding/json"
++	"math"
++	"os"
++	"path/filepath"
++	"strings"
++	"time"
++
++	"github.com/godbus/dbus/v5"
++)
++
++// Extend only the named chart series. Keep the primary battery unchanged.
++func WithPeripherals(levels map[string]uint8) map[string]uint8 {
++	add := func(name string, level int) {
++		name = strings.TrimSpace(name)
++		if name == "" || level < 0 || level > 100 {
++			return
++		}
++		if levels == nil {
++			levels = make(map[string]uint8)
++		}
++		if _, exists := levels[name]; !exists {
++			levels[name] = uint8(level)
++		}
++	}
++
++	if file := os.Getenv("BATTERY_PERIPHERALS"); file != "" {
++		if info, err := os.Stat(file); err == nil && time.Since(info.ModTime()) < 3*time.Minute {
++			var devices map[string]struct{ Level *int }
++			if data, err := os.ReadFile(file); err == nil && json.Unmarshal(data, &devices) == nil {
++				for key, name := range map[string]string{
++					"mouse": "PRO X 2", "keyboard": "AULA F87", "headphones": "HyperX Cloud Alpha Wireless",
++				} {
++					if n := devices[key].Level; n != nil {
++						add(name, *n)
++					}
++				}
++			}
++		}
++	}
++
++	bt := os.Getenv("BATTERY_BLUETOOTH") == "true"
++	up := os.Getenv("BATTERY_UPOWER") == "true"
++	if !bt && !up {
++		return levels
++	}
++	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
++	defer cancel()
++	bus, err := dbus.ConnectSystemBus(dbus.WithContext(ctx))
++	if err != nil {
++		return levels
++	}
++	defer bus.Close()
++
++	seen := map[string]bool{}
++	if bt {
++		var objects map[dbus.ObjectPath]map[string]map[string]dbus.Variant
++		obj := bus.Object("org.bluez", "/")
++		if obj.CallWithContext(ctx, "org.freedesktop.DBus.ObjectManager.GetManagedObjects", dbus.FlagNoAutoStart).Store(&objects) == nil {
++			for path, obj := range objects {
++				dev := obj["org.bluez.Device1"]
++				n, ok := obj["org.bluez.Battery1"]["Percentage"].Value().(byte)
++				if dev["Connected"].Value() != true || !ok || n > 100 {
++					continue
++				}
++				name, _ := dev["Alias"].Value().(string)
++				if name == "" {
++					name, _ = dev["Name"].Value().(string)
++				}
++				if name != "" {
++					add(name, int(n))
++					seen[string(path)] = true
++				}
++			}
++		}
++	}
++	if up {
++		const service = "org.freedesktop.UPower"
++		var paths []dbus.ObjectPath
++		obj := bus.Object(service, "/org/freedesktop/UPower")
++		if obj.CallWithContext(ctx, service+".EnumerateDevices", dbus.FlagNoAutoStart).Store(&paths) != nil {
++			return levels
++		}
++		for _, path := range paths {
++			var p map[string]dbus.Variant
++			device := bus.Object(service, path)
++			if device.CallWithContext(ctx, "org.freedesktop.DBus.Properties.GetAll", dbus.FlagNoAutoStart, service+".Device").Store(&p) != nil {
++				continue
++			}
++			native, _ := p["NativePath"].Value().(string)
++			if p["IsPresent"].Value() != true || p["PowerSupply"].Value() == true || seen[native] {
++				continue
++			}
++			if _, err := os.Stat(filepath.Join("/sys/class/power_supply", filepath.Base(native), "capacity")); err == nil {
++				continue
++			}
++			name, _ := p["Model"].Value().(string)
++			if n, ok := p["Percentage"].Value().(float64); ok && n >= 0 && n <= 100 {
++				add(name, int(math.Round(n)))
++			}
++		}
++	}
++	return levels
++}

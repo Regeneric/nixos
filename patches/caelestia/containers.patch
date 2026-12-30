@@ -91,7 +91,7 @@
 +
 +    Timer {
 +        interval: 5000
-+        running: root.screenState.utilities && root.entries.length > 0
++        running: (root.screenState.utilities || root.screenState.sidebar) && root.entries.length > 0
 +        repeat: true
 +        triggeredOnStart: true
 +        onTriggered: { if (!query.running) query.running = true; }

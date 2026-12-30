@@ -36,9 +36,15 @@ in
       };
 
       "YouTube" = {
-        "SciFun"        = rss.youtubeChannel "UCWTA5Yd0rAkQt5-9etIFoBA";
-        "BeamBuddy"     = rss.youtubeChannel "UCTPQU7wiEr423xqD-2yJRBQ";
-        "Mentour Pilot" = rss.youtubeChannel "UCwpHKudUkP5tNgmMdexB3ow";
+        "SciFun"          = rss.youtubeChannel "UCWTA5Yd0rAkQt5-9etIFoBA";
+        "BeamBuddy"       = rss.youtubeChannel "UCTPQU7wiEr423xqD-2yJRBQ";
+        "Mentour Pilot"   = rss.youtubeChannel "UCwpHKudUkP5tNgmMdexB3ow";
+        "TheMyśliciel"    = rss.youtubeChannel "UCFItubzECtt0gSrAW6Z4tOQ";
+        "Oczami Zbrodni"  = rss.youtubeChannel "UClon3a1UiU2sKUMAk86Zt9Q";
+        "ciekawehistorie" = rss.youtubeChannel "UCO8czxzBx4PxuTEolCBmq2w";
+        "MandaloreGaming" = rss.youtubeChannel "UClOGLGPOqlAiLmOvXW5lKbw";
+        "Coleslav"        = rss.youtubeChannel "UCKzmaEb2FnVCJ-6KN9nVdRw";
+        "Meritum"         = rss.youtubeChannel "UCh3--ltcPYgTFa5jG6QjY9Q";
       };
 
       # "Reddit" = {

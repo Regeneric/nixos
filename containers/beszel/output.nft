@@ -1,0 +1,6 @@
+chain output {
+    type filter hook output priority filter; policy drop;
+
+    oifname "lo" accept
+    ct state established,related accept
+}

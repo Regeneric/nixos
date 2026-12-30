@@ -1,0 +1,103 @@
+--- a/agent/gpu.go
++++ b/agent/gpu.go
+@@ -43,6 +43,7 @@
+ type GPUManager struct {
+ 	sync.Mutex
+ 	GpuDataMap map[string]*system.GPUData
++	v3d        *v3dGPU
+ 	// lastAvgData stores the last calculated averages for each GPU
+ 	// Used when a collection happens before new data arrives (Count == 0)
+ 	lastAvgData map[string]system.GPUData
+@@ -400,6 +401,9 @@
+ 		}
+ 		gpuData[id] = gpuAvg
+ 	}
++	if gm.v3d != nil {
++		gm.v3d.sample(cacheKey, gpuData)
++	}
+ 	slog.Debug("GPU", "data", gpuData)
+ 	return gpuData
+ }
+@@ -875,12 +879,13 @@
+ 		return &gm, nil
+ 	}
+ 
+-	if !hasAnyGpuCollector(caps) {
++	gm.v3d = detectV3D("/sys")
++	if gm.v3d == nil && !hasAnyGpuCollector(caps) {
+ 		return nil, fmt.Errorf(noGPUFoundMsg)
+ 	}
+ 
+ 	// auto-detect and start collectors when GPU_COLLECTOR is unset.
+-	if gm.startCollectorsByPriority(gm.resolveLegacyCollectorPriority(caps), caps) == 0 {
++	if gm.startCollectorsByPriority(gm.resolveLegacyCollectorPriority(caps), caps) == 0 && gm.v3d == nil {
+ 		return nil, fmt.Errorf(noGPUFoundMsg)
+ 	}
+ 
+--- /dev/null
++++ b/agent/gpu_v3d.go
+@@ -0,0 +1,64 @@
++package agent
++
++import (
++	"fmt"
++	"os"
++	"path/filepath"
++	"strings"
++
++	"github.com/henrygd/beszel/agent/utils"
++	"github.com/henrygd/beszel/internal/entities/system"
++)
++
++type v3dCounter struct{ timestamp, runtime uint64 }
++
++type v3dGPU struct {
++	path, name string
++	previous   map[uint16]map[string]v3dCounter
++}
++
++func detectV3D(root string) *v3dGPU {
++	paths, _ := filepath.Glob(filepath.Join(root, "bus/platform/devices/*.v3d/gpu_stats"))
++	if len(paths) != 1 {
++		return nil
++	}
++	name := "Broadcom V3D"
++	compat := utils.ReadStringFile(filepath.Join(root, "firmware/devicetree/base/compatible"))
++	if strings.Contains(compat, "brcm,bcm2712") {
++		name = "Broadcom VideoCore VII"
++	}
++	return &v3dGPU{paths[0], name, make(map[uint16]map[string]v3dCounter)}
++}
++
++// Called under the GPU manager lock. Each polling interval has its own baseline.
++func (v *v3dGPU) sample(key uint16, out map[string]system.GPUData) {
++	data, err := os.ReadFile(v.path)
++	if err != nil {
++		delete(v.previous, key)
++		return
++	}
++	prev := v.previous[key]
++	now := make(map[string]v3dCounter)
++	gpu := system.GPUData{Name: v.name, Engines: make(map[string]float64)}
++	for line := range strings.SplitSeq(string(data), "\n") {
++		var queue string
++		var c v3dCounter
++		var jobs uint64
++		if _, err := fmt.Sscan(line, &queue, &c.timestamp, &jobs, &c.runtime); err != nil {
++			continue
++		}
++		now[queue] = c
++		old, ok := prev[queue]
++		if !ok || c.timestamp <= old.timestamp || c.runtime < old.runtime {
++			continue
++		}
++		pct := 100 * float64(c.runtime-old.runtime) / float64(c.timestamp-old.timestamp)
++		gpu.Engines[queue] = utils.TwoDecimals(min(pct, 100))
++		// Queues can overlap. Use the busiest one, as Beszel does for Intel.
++		gpu.Usage = max(gpu.Usage, gpu.Engines[queue])
++	}
++	v.previous[key] = now
++	if len(gpu.Engines) > 0 {
++		out["v3d"] = gpu
++	}
++}

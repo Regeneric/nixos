@@ -6,6 +6,7 @@
     ./drawer.nix
     ./game-mode.nix
     ./instant-replay.nix
+    ./notifications.nix
     ./peripherals.nix
     ./sidebar.nix
   ];

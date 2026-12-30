@@ -1,0 +1,119 @@
+--- a/modules/bar/Bar.qml
++++ b/modules/bar/Bar.qml
+@@ -5,4 +5,5 @@
+ import Quickshell
+ import Caelestia.Config
++import Caelestia.Scheme
+ import qs.components
+ import qs.services
+@@ -162,6 +163,69 @@
+                 roleValue: "clock"
+                 delegate: EntryWrapper {
+-                    Clock {
+-                        objectName: "taskbarClock"
++                    ColumnLayout {
++                        spacing: Tokens.spacing.medium
++
++                        Item {
++                            id: bell
++
++                            readonly property int count: Notifs.list.length
++                            visible: root.Config.sidebar.enabled
++                            Layout.alignment: Qt.AlignHCenter
++                            implicitWidth: Tokens.sizes.bar.innerWidth
++                            implicitHeight: implicitWidth
++
++                            StateLayer {
++                                radius: Tokens.rounding.full
++                                onClicked: {
++                                    root.popouts.close();
++                                    root.screenState.sidebar = !root.screenState.sidebar;
++                                }
++                            }
++
++                            MaterialIcon {
++                                anchors.centerIn: parent
++                                text: "notifications"
++                                color: root.screenState.sidebar ? Colours.palette.primary : Colours.palette.onSurface
++                            }
++
++                            Rectangle {
++                                anchors.top: parent.top
++                                anchors.right: parent.right
++                                visible: bell.count > 0
++                                height: Math.max(14, counter.implicitHeight)
++                                width: Math.max(height, counter.implicitWidth + 4)
++                                radius: height / 2
++                                color: Colours.palette.primary
++
++                                StyledText {
++                                    id: counter
++                                    anchors.centerIn: parent
++                                    text: bell.count > 9 ? "9+" : String(bell.count)
++                                    font: Tokens.font.label.small
++                                    color: Colours.palette.onPrimary
++                                }
++                            }
++                        }
++
++                        Clock {
++                            id: clockItem
++                            objectName: "taskbarClock"
++
++                            StateLayer {
++                                radius: Tokens.rounding.full
++                                onClicked: {
++                                    const panel = root.popouts;
++                                    if (panel.hasCurrent && panel.currentName === "calendar") {
++                                        panel.close();
++                                        return;
++                                    }
++
++                                    root.screenState.dashboardDate = new Date();
++                                    panel.currentCenter = clockItem.mapToItem(root, 0, clockItem.height / 2).y;
++                                    panel.currentName = "calendar";
++                                    panel.hasCurrent = true;
++                                }
++                            }
++                        }
+                     }
+                 }
+--- a/modules/bar/popouts/Content.qml
++++ b/modules/bar/popouts/Content.qml
+@@ -8,8 +8,10 @@
+ import qs.services
+ import qs.modules.bar.popouts.kblayout
++import qs.modules.dashboard.dash as Dash
+ 
+ Item {
+     id: root
+ 
++    required property ScreenState screenState
+     required property PopoutState popouts
+     readonly property Popout currentPopout: content.children.find(c => c.shouldBeActive) ?? null
+@@ -29,4 +31,17 @@
+         anchors.fill: parent
+         anchors.margins: Tokens.padding.large
++
++        Popout {
++            name: "calendar"
++            sourceComponent: Item {
++                implicitWidth: Tokens.sizes.bar.bluetoothWidth
++                implicitHeight: calendar.implicitHeight
++
++                Dash.Calendar {
++                    id: calendar
++                    screenState: root.screenState
++                }
++            }
++        }
+ 
+         Popout {
+--- a/modules/bar/popouts/Wrapper.qml
++++ b/modules/bar/popouts/Wrapper.qml
+@@ -112,4 +112,5 @@
+ 
+         sourceComponent: Content {
++            screenState: ShellState.forScreen(root.screen)
+             popouts: popoutState
+         }
