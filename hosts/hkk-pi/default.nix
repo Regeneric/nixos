@@ -15,6 +15,7 @@
     ./ssh.nix
     ./swap.nix
     ./udev.nix
+    ./users.nix
 
     ./containers
 

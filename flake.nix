@@ -143,6 +143,7 @@
         };
         # Dev environments can be added here
       } // (import ./development/rpi-pico { inherit lib pkgs; })
+        // (import ./development/rpi { inherit lib pkgs; })
     );
 
 

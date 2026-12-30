@@ -4,7 +4,7 @@ let
   uart = pkgs.writeShellApplication {
     name          = "pico-uart";
     runtimeInputs = [ pkgs.picocom ];
-    text          = builtins.readFile ./scripts/rpi-pico-uart.sh;
+    text          = builtins.readFile ../../scripts/rpi-pico/uart.sh;
   };
 
   swd = {
