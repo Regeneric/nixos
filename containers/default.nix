@@ -2,11 +2,12 @@
   imports = [
     ./beszel
     ./changeio
-    ./pihole
-    ./searxng
-    ./searchix
-    ./miniflux
-    ./rssbridge
+    ./forgejo
     ./karakeep
+    ./miniflux
+    ./pihole
+    ./rssbridge
+    ./searchix
+    ./searxng
   ];
 }

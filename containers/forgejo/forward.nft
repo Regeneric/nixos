@@ -1,0 +1,6 @@
+chain forward {
+    type filter hook forward priority filter; policy accept;
+
+    iifname "ve-forgejo" counter drop
+    oifname "ve-forgejo" counter drop
+}

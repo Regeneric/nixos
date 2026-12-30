@@ -14,7 +14,7 @@ in
     (import ./firewall.nix web)
     (import ./https.nix web)
     (import ./nginx.nix web)
-    ./github.nix
+    ./git.nix
     ./secrets.nix
     ./users.nix
   ];
