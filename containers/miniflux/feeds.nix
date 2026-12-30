@@ -6,6 +6,14 @@ let
   urls     = lib.concatMap builtins.attrValues (builtins.attrValues cfg.feeds);
   manifest = (pkgs.formats.json {}).generate "miniflux-feeds.json" cfg.feeds;
   unit     = "container@miniflux.service";
+  changeio = cfg.changeio or false;
+
+  waitFor = url: lib.concatStringsSep " " [
+    "${lib.getExe pkgs.curl} --disable --fail --silent --show-error"
+    "--noproxy * --retry 30 --retry-delay 1 --retry-all-errors"
+    "--max-time 3 --retry-max-time 45 --output /dev/null"
+    url
+  ];
 in
 {
   options.networking.miniflux.feeds = lib.mkOption {
@@ -37,15 +45,14 @@ in
         StateDirectory     = "miniflux-feeds";
         StateDirectoryMode = "0700";
         IPAddressDeny      = "any";
-        IPAddressAllow     = config.containers.miniflux.localAddress;
+        IPAddressAllow     = [ config.containers.miniflux.localAddress ]
+          ++ lib.optional changeio config.containers.changeio.localAddress;
         EnvironmentFile    = config.sops.templates."miniflux.env".path;
 
-        ExecStartPre = lib.concatStringsSep " " [
-          "${lib.getExe pkgs.curl} --disable --fail --silent --show-error"
-          "--noproxy * --retry 30 --retry-delay 1 --retry-connrefused"
-          "--max-time 3 --retry-max-time 45 --output /dev/null"
-          "${web.baseURL}/healthcheck"
-        ];
+        ExecStartPre = [ (waitFor "${web.baseURL}/healthcheck") ]
+          ++ lib.optionals changeio (lib.mapAttrsToList
+            (tag: _: waitFor cfg.feeds.ChangeDetection.${tag})
+            config.networking.changeio.watches);
 
         ExecStart = "${pkgs.python3}/bin/python3 -I -B ${./sync.py} ${web.baseURL} ${manifest}";
       };

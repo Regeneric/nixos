@@ -4,13 +4,14 @@ let
   cfg = config.programs.caelestia;
 
   names = {
-    karakeep  = "Karakeep";
-    miniflux  = "Miniflux";
-    pihole    = "PiHole";
-    rssbridge = "RSS Bridge";
-    searchix  = "Searchix";
-    searxng   = "SearXNG";
-    beszel    = "Beszel";
+    karakeep        = "Karakeep";
+    miniflux        = "Miniflux";
+    pihole          = "PiHole";
+    rssbridge       = "RSS Bridge";
+    searchix        = "Searchix";
+    searxng         = "SearXNG";
+    beszel          = "Beszel";
+    changeio        = "ChangeDetection.io";
   };
 
   entries = lib.mapAttrsToList (id: c:

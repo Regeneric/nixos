@@ -5,17 +5,19 @@ let
   container = config.containers.miniflux;
   port      = if cfg.https then "443" else "80";
 
-  bridge    = config.networking.rssbridge;
-  web       = import ../rssbridge/web.nix bridge;
+  target = name:
+    let
+      web = import ../${name}/web.nix config.networking.${name};
+      ip  = config.containers.${name}.localAddress;
+    in "${ip} . ${toString web.port}";
 
-  link      = lib.optionalString bridge.enable (lib.replaceStrings
-    [ "@address@" "@port@" "@nginxUid@" ]
-    [
-      config.containers.rssbridge.localAddress
-      (toString web.port)
-      (toString container.config.users.users.nginx.uid)
-    ]
-    (builtins.readFile ./rssbridge.nft)
+  targets = lib.optional config.networking.rssbridge.enable (target "rssbridge")
+    ++ lib.optional (cfg.changeio or false) (target "changeio");
+
+  link = lib.optionalString (targets != []) (lib.replaceStrings
+    [ "@targets@" "@nginxUid@" ]
+    [ (lib.concatStringsSep ", " targets) (toString container.config.users.users.nginx.uid) ]
+    (builtins.readFile ./feeds.nft)
   );
 
   save = lib.optionalString cfg.karakeep (lib.replaceStrings

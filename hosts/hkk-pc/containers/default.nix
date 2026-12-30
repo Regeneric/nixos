@@ -1,6 +1,7 @@
 {
   imports = [
     ./beszel.nix
+    ./changeio.nix
     ./karakeep.nix
     ./miniflux.nix
     ./pihole.nix

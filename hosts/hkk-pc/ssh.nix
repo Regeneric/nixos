@@ -15,7 +15,7 @@ in
     sopsFile = ../../secrets/hkk-pc-ssh-host.yaml;
     owner = "root";
     group = "root";
-    mode = "0400";
+    mode  = "0400";
     restartUnits = lib.optional (!config.services.openssh.startWhenNeeded) "sshd.service";
   });
 

@@ -27,7 +27,9 @@ let
   links = lib.filter (l: enabled l.from && enabled l.to) ([
     (link "searxng" "searchix" ./searxng-searchix.nft)
     (link "miniflux" "rssbridge" ./miniflux-rssbridge.nft)
-  ] ++ lib.optional config.networking.miniflux.karakeep
+  ] ++ lib.optional config.networking.miniflux.changeio
+    (link "miniflux" "changeio" ./miniflux-changeio.nft)
+    ++ lib.optional config.networking.miniflux.karakeep
     (link "miniflux" "karakeep" ./miniflux-karakeep.nft));
 
   rules = name: lib.concatMapStringsSep "\n" (l: l.forward)
@@ -57,6 +59,7 @@ in
     hkk_searchix  = table "searchix"  ./searchix.nft;
     hkk_miniflux  = table "miniflux"  ./miniflux.nft;
     hkk_rssbridge = table "rssbridge" ./rssbridge.nft;
+    hkk_changeio  = table "changeio"  ./changeio.nft;
     hkk_karakeep  = table "karakeep"  ./karakeep.nft;
   };
 }

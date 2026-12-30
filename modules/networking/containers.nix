@@ -2,6 +2,7 @@
 
 let
   names = [
+    "changeio"
     "searxng"
     "searchix"
     "miniflux"
