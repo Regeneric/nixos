@@ -1,4 +1,4 @@
-{ config, lib, osConfig, ... }:
+{ config, lib, osConfig, pkgs, ... }:
 
 let
   desktop = osConfig.hkk.desktop;
@@ -36,6 +36,8 @@ in
       enable = lib.mkDefault true;
       target = lib.mkDefault "hyprland-session.target";
     };
+
+    settings.session.commands.logout = lib.mkDefault [ (lib.getExe pkgs.hyprshutdown) ];
 
     settings.general = {
       apps = {

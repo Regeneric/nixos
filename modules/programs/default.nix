@@ -11,6 +11,8 @@
     ./steam.nix
     ./thunar.nix
 
+    ./coolercontrol
+
     ../../home/programs
   ];
 }

@@ -9,6 +9,7 @@
 
     ./admin-password.nix
     ./audio.nix
+    ./coolercontrol.nix
     ./disko.nix
     ./game-mode.nix
     ./gpu-screen-recorder.nix
