@@ -7,14 +7,17 @@
   imports = [
     ./hardware-configuration.nix
     ./admin-password.nix
+    ./audio.nix
+    ./bluetooth.nix
     ./disko.nix
     ./fingerprint.nix
     ./game-mode.nix
+    ./gamepads.nix
     ./gpu-screen-recorder.nix
     ./kernel.nix
     ./pam.nix
+    ./peripherals.nix
     ./ramdisk.nix
-    ./searxng.nix
     ./secure-boot.nix
     ./sops.nix
     ./ssh.nix

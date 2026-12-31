@@ -1,0 +1,67 @@
+--- a/agent/gpu_intel_sysfs_linux.go
++++ b/agent/gpu_intel_sysfs_linux.go
+@@ -33 +33,46 @@
+-// hasIntelSysfs returns true if any Intel DRM card exposes an hwmon energy counter.
++type xeIdleSample struct {
++	ms uint64
++	at time.Time
++}
++
++// Estimate time out of GT C6, including wakeups, without reading other users' fdinfo.
++func (gm *GPUManager) sampleXeIdle(card string, prev map[string]xeIdleSample) bool {
++	paths, _ := filepath.Glob(filepath.Join(card, "device/tile*/gt*/gtidle/idle_residency_ms"))
++	now := intelSysfsNow()
++	seen := false
++	active := make(map[string]float64)
++	for _, path := range paths {
++		ms, err := readSysfsUint(path)
++		if err != nil {
++			delete(prev, path)
++			continue
++		}
++		seen = true
++		last, ok := prev[path]
++		prev[path] = xeIdleSample{ms, now}
++		elapsed := now.Sub(last.at).Milliseconds()
++		if !ok || elapsed <= 0 || ms < last.ms {
++			continue
++		}
++		name := utils.ReadStringFile(filepath.Join(filepath.Dir(path), "name"))
++		active[name] = max(0, 100-100*float64(ms-last.ms)/float64(elapsed))
++	}
++	if len(active) == 0 {
++		return seen
++	}
++
++	gm.Lock()
++	defer gm.Unlock()
++	id := filepath.Base(card)
++	gpu := gm.GpuDataMap[id]
++	if gpu == nil {
++		gpu = &system.GPUData{Name: getIntelSysfsGpuName(card) + " (GT awake)", Engines: make(map[string]float64)}
++		gm.GpuDataMap[id] = gpu
++	}
++	for name, percent := range active {
++		gpu.Engines[name] += percent
++	}
++	gpu.Count++
++	return true
++}
++
+@@ -65 +110,2 @@
+-	failures := 0
++	idle := make(map[string]xeIdleSample)
++	failures := 0
+@@ -69 +115,3 @@
+-			if gm.updateIntelSysfsGpuData(card.cardPath, card.hwmonDir) {
++			if card.hwmonDir == "" {
++				hasData = gm.sampleXeIdle(card.cardPath, idle) || hasData
++			} else if gm.updateIntelSysfsGpuData(card.cardPath, card.hwmonDir) {
+@@ -99,2 +147,5 @@
+-		if hwmonDir == "" {
+-			continue
++		if hwmonDir == "" {
++			paths, _ := filepath.Glob(filepath.Join(cardPath, "device/tile*/gt*/gtidle/idle_residency_ms"))
++			if len(paths) == 0 {
++				continue
++			}

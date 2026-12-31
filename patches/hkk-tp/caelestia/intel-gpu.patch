@@ -1,0 +1,94 @@
+--- a/modules/dashboard/Performance.qml
++++ b/modules/dashboard/Performance.qml
+@@ -2,2 +2,3 @@
+ import QtQuick.Layouts
++import Quickshell.Io
+ import Quickshell.Services.UPower
+@@ -20,3 +21,3 @@
+         anchors.centerIn: parent
+-        active: !Config.dashboard.performance.showCpu && !(Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None) && !Config.dashboard.performance.showMemory && !Config.dashboard.performance.showStorage && !Config.dashboard.performance.showNetwork && !(UPower.displayDevice.isLaptopBattery && Config.dashboard.performance.showBattery)
++        active: !Config.dashboard.performance.showCpu && !gpuCard.active && !Config.dashboard.performance.showMemory && !Config.dashboard.performance.showStorage && !Config.dashboard.performance.showNetwork && !(UPower.displayDevice.isLaptopBattery && Config.dashboard.performance.showBattery)
+         asynchronous: true
+@@ -90,14 +91,34 @@
+
+-                    active: Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None
++                    active: Config.dashboard.performance.showGpu && GlobalConfig.services.gpuType !== GpuType.None
+
+                     sourceComponent: HeroCard {
++                        id: gpu
++                        property var sample: null
++
+                         icon: "desktop_windows"
+                         label: Tr.tr("GPU")
+-                        subLabel: Gpu.name || (Gpu.detecting ? Tr.tr("Detecting GPU...") : Tr.trCtx("None", "GPU name"))
+-                        usage: Gpu.percentage
+-                        temperature: Gpu.temperature
++                        subLabel: sample?.device_name ?? "Intel Graphics"
++                        usage: parseFloat(sample?.gpu_util) / 100
+                         accent: Colours.palette.secondary
+-
+-                        ServiceRef {
+-                            service: Gpu
++                        detailIcon: "memory_alt"
++                        detailText: sample?.mem_used != null ? "RAM " + Units.formatBytes(Number(sample.mem_used)) : "—"
++                        detailValue: sample?.mem_total > 0 && sample.mem_used != null ? sample.mem_used / sample.mem_total : NaN
++
++                        // Xe reports per-client DRM counters instead of gpu_busy_percent.
++                        Process {
++                            command: ["@nvtop@", "-lP", "-d", "10"]
++                            running: root.monitoring && gpu.visible
++                            onExited: gpu.sample = null
++
++                            stdout: SplitParser {
++                                // nvtop emits one multiline JSON array per sample.
++                                splitMarker: "\n]\n"
++                                onRead: data => {
++                                    try {
++                                        gpu.sample = JSON.parse(data + "]")[0] ?? null;
++                                    } catch (e) {
++                                        gpu.sample = null;
++                                    }
++                                }
++                            }
+                         }
+--- a/modules/dashboard/performance/HeroCard.qml
++++ b/modules/dashboard/performance/HeroCard.qml
+@@ -18,3 +18,6 @@
+     required property real usage
+-    required property real temperature
++    property real temperature: NaN
++    property string detailIcon: temperature > 90 ? "thermometer_alert" : "thermometer"
++    property string detailText: Units.formatSensorTemp(temperature)
++    property real detailValue: temperature / 100
+
+@@ -38,3 +41,3 @@
+         implicitSize: Math.max(icon.implicitWidth, icon.implicitHeight) + Tokens.padding.medium * 2
+-        value: root.usage
++        value: isNaN(root.usage) ? 0 : root.usage
+
+@@ -90,3 +93,3 @@
+                 Layout.topMargin: Math.round(fontInfo.pointSize * 0.08)
+-                text: root.temperature > 90 ? "thermometer_alert" : "thermometer"
++                text: root.detailIcon
+                 color: root.temperature > 90 ? Colours.palette.error : root.accent
+@@ -97,3 +100,3 @@
+             StyledText {
+-                text: Units.formatSensorTemp(root.temperature)
++                text: root.detailText
+                 font: Tokens.font.body.builders.medium.build()
+@@ -103,6 +106,6 @@
+         StyledProgressBar {
+-            value: root.temperature / 100
++            value: isNaN(root.detailValue) ? 0 : root.detailValue
+             implicitHeight: Tokens.padding.small
+             fgColour: root.accent
+-            indeterminate: isNaN(root.usage) || isNaN(root.temperature)
++            indeterminate: isNaN(root.detailValue)
+         }
+--- a/modules/dashboard/performance/BatteryTank.qml
++++ b/modules/dashboard/performance/BatteryTank.qml
+@@ -18,3 +18,3 @@
+
+-    implicitWidth: Config.dashboard.performance.showCpu || (Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None) || Config.dashboard.performance.showStorage || Config.dashboard.performance.showMemory ? Tokens.sizes.dashboard.perfBattWidth : Tokens.sizes.dashboard.perfBattWidthSingle
++    implicitWidth: Config.dashboard.performance.showCpu || (Config.dashboard.performance.showGpu && GlobalConfig.services.gpuType !== GpuType.None) || Config.dashboard.performance.showStorage || Config.dashboard.performance.showMemory ? Tokens.sizes.dashboard.perfBattWidth : Tokens.sizes.dashboard.perfBattWidthSingle
+     implicitHeight: Tokens.sizes.dashboard.perfBattHeight

@@ -14,7 +14,7 @@
     };
 
     video = {
-      codec   = "h264";
+      codec   = "av1";
       fps     = 30;
       bitrate = 12000;
       format  = "mkv";

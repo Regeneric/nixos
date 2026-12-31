@@ -14,11 +14,6 @@
   ];
 
   programs.caelestia = {
-    clipboard.privateMode = {
-      enable  = true;
-      timeout = 15; # Minutes, 0 means until stopped or logged out
-    };
-
     system = {
       dashboard     = true;
       notifications = true;

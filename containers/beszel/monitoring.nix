@@ -13,6 +13,7 @@ in
 {
   options.networking.beszel.monitoring = {
     gpu     = option lib.types.bool true;
+    xeIdle  = lib.mkEnableOption "Intel Xe GT activity from idle residency counters";
     wifi    = option lib.types.bool true;
     smart   = option lib.types.bool true;
     journal = option lib.types.bool true;
@@ -64,6 +65,7 @@ in
             pciIds = "${pkgs.hwdata}/share/hwdata/pci.ids";
           })
           ++ lib.optional (m.gpu && v3d) ../../patches/beszel/v3d.patch
+          ++ lib.optional (m.gpu && m.xeIdle) ../../patches/beszel/xe.patch
           ++ lib.optional b.enable ../../patches/beszel/batteries.patch;
 
         subPackages = [ "internal/cmd/agent" ];
@@ -91,6 +93,7 @@ in
         SENSORS           = csv m.temperatures;
         FAN_SENSORS       = csv m.fans;
       }
+      // lib.optionalAttrs (m.gpu && m.xeIdle) { GPU_COLLECTOR = [ "intel_sysfs" ]; }
       // lib.optionalAttrs b.enable {
         BATTERY_PERIPHERALS = lib.optionalString b.peripherals "/run/hkk-peripherals/levels.json";
         BATTERY_BLUETOOTH   = lib.boolToString b.bluetooth;

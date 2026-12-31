@@ -2,14 +2,15 @@
   imports = [
     ../base.nix
 
-    ./caelestia/power.nix
     ./hyprland/power.nix
+    ./hyprland/volume.nix
 
     ./powerdevil.nix
     ./touchpad.nix
 
     ./caelestia
     ./display
+    ./mouse
 
     ../../modules/shell
   ];
