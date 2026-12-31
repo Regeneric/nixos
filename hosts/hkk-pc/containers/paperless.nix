@@ -12,6 +12,20 @@
 
     ocrLanguages    = [ "pol" "eng" ];
     office.enable   = true;
-    obsidian.enable = true;
+
+    obsidian = {
+      enable = true;
+      tags = {
+        conpeek = "conpeek";    # vault = "tag";
+        itc     = "itc";        # foo = "bar";
+      };
+    };
+
+    ai = {
+      enable     = true;
+      automatic  = false;
+      triggerTag = "ai-analyze";
+      model      = "gpt-6.3-astra";
+    };
   };
 }

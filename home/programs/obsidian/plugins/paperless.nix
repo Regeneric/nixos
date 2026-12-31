@@ -46,10 +46,8 @@ in
     (cfg.enable or false) && (cfg.obsidian.enable or false)
     && cfg.user == config.home.username
   ) {
-    programs.obsidian.vaults = {
-      personal.settings.communityPlugins = pluginsFor "";
-      conpeek.settings.communityPlugins  = pluginsFor "conpeek";
-      itc.settings.communityPlugins      = pluginsFor "itc";
-    };
+    programs.obsidian.vaults = lib.mapAttrs (_: tag: {
+      settings.communityPlugins = pluginsFor tag;
+    }) (cfg.obsidian.tags // { personal = ""; });
   };
 }

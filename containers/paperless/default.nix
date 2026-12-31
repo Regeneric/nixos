@@ -4,12 +4,15 @@ let
   cfg = config.networking.paperless;
   net = config.containers.paperless;
   web = import ./web.nix cfg;
+  tags = builtins.attrValues cfg.obsidian.tags;
+  tagEnv.HKK_VAULT_TAGS = builtins.toJSON tags;
 in
 {
   imports = [
     (import ../runtime.nix "paperless")
     (import ../networking.nix "paperless")
     (import ../firewall.nix "paperless")
+    ./ai
     ./storage.nix
     ./secrets.nix
     ./firewall.nix
@@ -37,10 +40,25 @@ in
       default = [ "eng" ];
     };
 
+    obsidian.tags = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.strMatching "[a-z0-9][a-z0-9_-]{0,127}");
+      default = {};
+      description = "Manual Paperless tag for each additional Obsidian vault.";
+    };
+
     office.enable = lib.mkEnableOption "Office and EML support via Tika and Gotenberg";
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [{
+      assertion = !(cfg.obsidian.tags ? personal)
+        && lib.all (tag: !(lib.hasPrefix "ai-" tag)) tags;
+      message = "Personal syncs all documents. Tags starting with ai- are reserved.";
+    }];
+
+    systemd.services."paperless-analyze@".environment = lib.mkIf cfg.ai.enable tagEnv;
+    containers.paperless.config.systemd.services.paperless-scheduler.environment = tagEnv;
+
     networking.hosts.${net.localAddress} = [ web.domain ];
 
     containers.paperless = {

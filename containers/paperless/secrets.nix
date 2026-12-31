@@ -5,6 +5,7 @@ let
   app  = config.containers.paperless.config.services.paperless;
   file = "/run/paperless-password";
   token = "/run/paperless-obsidian";
+  aiToken = "/run/paperless-ai";
 in
 {
   options.networking.paperless.obsidian.enable =
@@ -23,6 +24,11 @@ in
       restartUnits = [ "container@paperless.service" ];
     };
 
+    sops.secrets."paperless/ai-token" = lib.mkIf cfg.ai.enable {
+      mode         = "0400";
+      restartUnits = [ "container@paperless.service" ];
+    };
+
     systemd.services."container@paperless".after =
       lib.optional config.sops.useSystemdActivation "sops-install-secrets.service";
 
@@ -37,10 +43,16 @@ in
         isReadOnly = true;
       };
 
+      bindMounts.${aiToken} = lib.mkIf cfg.ai.enable {
+        hostPath   = config.sops.secrets."paperless/ai-token".path;
+        isReadOnly = true;
+      };
+
       config.systemd.services.paperless-scheduler = {
         serviceConfig.LoadCredential = lib.mkForce (
           [ "admin-password:${file}" ]
           ++ lib.optional cfg.obsidian.enable "obsidian-token:${token}"
+          ++ lib.optional cfg.ai.enable "ai-token:${aiToken}"
         );
 
         # Run after migrations without storing the password in superuser-state.
@@ -55,6 +67,8 @@ in
           )
           HKK_OBSIDIAN_SYNC=${lib.boolToString cfg.obsidian.enable} \
             ${lib.getExe app.package} shell < ${./obsidian.py}
+          HKK_AI_ENABLED=${lib.boolToString cfg.ai.enable} \
+            ${lib.getExe app.package} shell < ${./ai/account.py}
         '';
       };
     };

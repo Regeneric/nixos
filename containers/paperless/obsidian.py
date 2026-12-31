@@ -1,3 +1,4 @@
+import json
 import os
 import re
 from pathlib import Path
@@ -5,7 +6,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.db import transaction
-from documents.models import Document, Workflow, WorkflowAction, WorkflowTrigger
+from documents.models import Document, Tag, Workflow, WorkflowAction, WorkflowTrigger
 from documents.permissions import set_permissions_for_objects
 from rest_framework.authtoken.models import Token
 
@@ -47,6 +48,12 @@ def configure(enabled):
     ))
     Token.objects.filter(user=user).exclude(key=key).delete()
     Token.objects.get_or_create(user=user, key=key)
+
+    for name in json.loads(os.environ["HKK_VAULT_TAGS"]):
+        Tag.objects.get_or_create(
+            owner=None, name__iexact=name,
+            defaults={"name": name, "matching_algorithm": Tag.MATCH_NONE},
+        )
 
     workflow, created = Workflow.objects.update_or_create(
         name=WORKFLOW, defaults={"enabled": True},
