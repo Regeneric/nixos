@@ -10,10 +10,10 @@ let
 
   normalize = key: lib.concatStringsSep "+" (lib.sort builtins.lessThan
     (lib.splitString "+" (lib.replaceStrings [ " " ] [ "" ] (lib.toUpper key))));
-  
+
   keys = map (b: normalize (builtins.head b._args))
     config.wayland.windowManager.hyprland.settings.bind;
-  
+
   replayKeys = with cfg.shortcuts; map normalize
     ([ toggleBuffer toggleRecording ] ++ builtins.attrNames save);
 in
@@ -33,6 +33,12 @@ in
       codec   = opt (types.enum [ "av1" "hevc" "h264" ]) "av1";
       fps     = opt types.ints.positive 60;
       bitrate = opt types.ints.positive 30000;
+    };
+
+    compression = {
+      enable   = lib.mkEnableOption "compressed copies of saved replays";
+      autoSave = opt types.bool false;
+      limitMiB = opt (types.ints.between 1 1024) 10;
     };
 
     audio.microphone = opt types.bool true;

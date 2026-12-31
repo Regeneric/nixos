@@ -1,0 +1,21 @@
+--- a/modules/utilities/cards/InstantReplay.qml
++++ b/modules/utilities/cards/InstantReplay.qml
+@@ -117,4 +117,18 @@
+         }
+ 
++        RowLayout {
++            MaterialIcon { text: "compress" }
++            StyledText {
++                Layout.fillWidth: true
++                text: "Save copy · " + (Replay.config.compression?.limitMiB ?? 10) + " MiB"
++                font: Tokens.font.body.medium
++            }
++            StyledSwitch {
++                disabled: !Replay.online || !!Replay.state.saving
++                checked: !!Replay.state.copies
++                onToggled: Replay.send("copies")
++            }
++        }
++
+         TextButton {
+             Layout.fillWidth: true

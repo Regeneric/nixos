@@ -1,0 +1,182 @@
+--- a/services/Replay.qml
++++ b/services/Replay.qml
+@@ -12,4 +12,10 @@
+     property bool online: false
+     readonly property var durations: Array.from(new Set(Object.values(config.shortcuts?.save ?? {}))).sort((a, b) => a - b)
++
++    Component { id: editor; ClipEditor {} }
++
++    function trim(path) {
++        return editor.createObject(root, { file: String(path) });
++    }
+ 
+     function send(action, value) {
+--- a/modules/utilities/cards/RecordingList.qml
++++ b/modules/utilities/cards/RecordingList.qml
+@@ -114,4 +114,14 @@
+ 
+             IconButton {
++                icon: "content_cut"
++                type: IconButton.Text
++                onClicked: {
++                    Replay.trim(recording.modelData.path);
++                    root.screenState.utilities = false;
++                    root.screenState.sidebar = false;
++                }
++            }
++
++            IconButton {
+                 icon: "folder"
+                 type: IconButton.Text
+--- /dev/null
++++ b/services/ClipEditor.qml
+@@ -0,0 +1,149 @@
++import QtQuick
++import QtQuick.Layouts
++import QtQuick.Controls.Basic as Controls
++import QtMultimedia
++import Quickshell
++import Caelestia.Config
++import Caelestia.Scheme
++import qs.components
++import qs.components.controls
++
++Window {
++    id: win
++
++    required property string file
++    readonly property int startMs: Math.round(range.first.value)
++    readonly property int endMs: Math.round(range.second.value)
++    readonly property int span: endMs - startMs
++    readonly property bool ready: player.seekable && player.hasVideo && span >= 100
++
++    title: "Trim recording"
++    visible: true
++    width: 820
++    height: 610
++    minimumWidth: 520
++    minimumHeight: 380
++    color: Colours.palette.surface
++    onClosing: {
++        player.stop();
++        destroy();
++    }
++
++    function stamp(ms: int): string {
++        const cs = Math.round(ms / 10);
++        return Math.floor(cs / 6000) + ":" + ((cs % 6000) / 100).toFixed(2).padStart(5, "0");
++    }
++
++    function seek(ms: int): void {
++        player.pause();
++        player.position = ms;
++    }
++
++    function preview(): void {
++        player.position = startMs;
++        player.play();
++    }
++
++    Shortcut { sequence: "Escape"; onActivated: win.close() }
++
++    MediaPlayer {
++        id: player
++        source: "file://" + win.file.split("/").map(part => encodeURIComponent(part)).join("/")
++        videoOutput: video
++        audioOutput: AudioOutput {}
++        property bool initialized: false
++        onMediaStatusChanged: {
++            if (!initialized && mediaStatus === MediaPlayer.LoadedMedia) {
++                initialized = true;
++                range.setValues(0, duration);
++                pause();
++            }
++        }
++        onPositionChanged: {
++            if (playing && player.position >= win.endMs)
++                pause();
++        }
++    }
++
++    ColumnLayout {
++        anchors.fill: parent
++        anchors.margins: 22
++        spacing: 14
++
++        StyledText {
++            Layout.fillWidth: true
++            text: win.file.split("/").pop()
++            elide: Text.ElideMiddle
++            font: Tokens.font.title.medium
++        }
++
++        VideoOutput {
++            id: video
++            Layout.fillWidth: true
++            Layout.fillHeight: true
++            Layout.minimumHeight: 80
++            fillMode: VideoOutput.PreserveAspectFit
++            StyledText {
++                anchors.centerIn: parent
++                text: player.errorString
++                visible: player.error !== MediaPlayer.NoError
++            }
++        }
++
++        RowLayout {
++            StyledText { text: "Start   " + win.stamp(win.startMs) }
++            Item { Layout.fillWidth: true }
++            StyledText { text: win.stamp(player.position); color: Colours.palette.primary }
++            Item { Layout.fillWidth: true }
++            StyledText { text: "End   " + win.stamp(win.endMs) }
++        }
++
++        Controls.RangeSlider {
++            id: range
++            Layout.fillWidth: true
++            from: 0
++            to: Math.max(1, player.duration)
++            enabled: player.seekable
++            background: Rectangle {
++                x: range.leftPadding
++                y: (range.height - height) / 2
++                width: range.availableWidth
++                height: 6
++                radius: 3
++                color: Colours.palette.surfaceContainerHighest
++                Rectangle {
++                    x: range.first.visualPosition * parent.width
++                    width: (range.second.visualPosition - range.first.visualPosition) * parent.width
++                    height: parent.height
++                    color: Colours.palette.primary
++                }
++            }
++            first.onMoved: win.seek(win.startMs)
++            second.onMoved: win.seek(Math.max(win.startMs, win.endMs - 1))
++        }
++
++        RowLayout {
++            spacing: 12
++            StyledText {
++                Layout.fillWidth: true
++                text: "Selection   " + win.stamp(win.span)
++                color: Colours.palette.onSurfaceVariant
++            }
++            TextButton {
++                text: player.playing ? "Pause" : "Preview"
++                type: TextButton.Tonal
++                disabled: !win.ready
++                onClicked: player.playing ? player.pause() : win.preview()
++            }
++            TextButton {
++                text: "Save as copy"
++                disabled: !win.ready
++                onClicked: {
++                    Quickshell.execDetached(["@trim@", win.file,
++                        (win.startMs / 1000).toFixed(3), (win.span / 1000).toFixed(3)]);
++                    win.close();
++                }
++            }
++        }
++    }
++}

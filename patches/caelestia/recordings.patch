@@ -1,0 +1,244 @@
+--- a/modules/utilities/cards/InstantReplay.qml
++++ b/modules/utilities/cards/InstantReplay.qml
+@@ -3,4 +3,5 @@
+ import QtQuick
+ import QtQuick.Layouts
++import Quickshell
+ import Caelestia.Config
+ import Caelestia.Scheme
+@@ -77,4 +78,14 @@
+                 }
+             }
++
++            IconButton {
++                icon: "folder"
++                type: IconButton.Text
++                onClicked: {
++                    root.screenState.utilities = false;
++                    root.screenState.sidebar = false;
++                    Quickshell.execDetached([...GlobalConfig.general.apps.explorer, Replay.config.directory ?? LibConfig.recordingsDir]);
++                }
++            }
+ 
+             StyledSwitch {
+--- a/modules/utilities/cards/RecordingList.qml
++++ b/modules/utilities/cards/RecordingList.qml
+@@ -3,4 +3,5 @@
+ import QtQuick
+ import QtQuick.Layouts
++import QtQuick.Controls as QQ
+ import Quickshell
+ import Quickshell.Widgets
+@@ -53,18 +54,78 @@
+     }
+ 
++    function dismiss(): void {
++        screenState.utilities = false;
++        screenState.sidebar = false;
++    }
++
++    FontMetrics { id: metrics; font: Tokens.font.body.small }
++
+     StyledListView {
+         id: list
+ 
+-        model: FileSystemModel {
++        Menu {
++            id: actions
++            property string path
++            property bool above
++            attachTo: list
++            attachSideY: Menu.Top
++            thisSideY: above ? Menu.Bottom : Menu.Top
++            active: null
++            items: [
++                MenuItem {
++                    icon: "content_cut"
++                    text: "Trim"
++                    onClicked: {
++                        Replay.trim(actions.path);
++                        root.dismiss();
++                    }
++                },
++                MenuItem {
++                    icon: "folder"
++                    text: "Show in folder"
++                    onClicked: {
++                        const uri = "file://" + actions.path.split("/").map(encodeURIComponent).join("/");
++                        Quickshell.execDetached(["@busctl@", "--user", "call", "org.freedesktop.FileManager1",
++                            "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1", "ShowItems", "ass", "1", uri, ""]);
++                        root.dismiss();
++                    }
++                },
++                MenuItem {
++                    icon: "delete_forever"
++                    text: "Delete"
++                    onClicked: root.props.recordingConfirmDelete = actions.path
++                }
++            ]
++        }
++
++        readonly property int rowHeight: Math.max(44, metrics.height + 16)
++        implicitHeight: count === 0 ? 64 : rowHeight * Math.min(count, root.props.recordingListExpanded ? 6 : 3)
++        Layout.fillWidth: true
++        clip: true
++        onMovementStarted: actions.expanded = false
++
++        FileSystemModel {
++            id: files
+             path: Replay.config.directory ?? LibConfig.recordingsDir
+             filter: FileSystemModel.Files
++            watchChanges: true
+             nameFilters: ["*_????-??-??_??-??-??-??????.mkv", "*_????-??-??_??-??-??-??????.mp4"]
+-            sortReverse: true
+         }
+ 
+-        Layout.fillWidth: true
+-        Layout.rightMargin: -Tokens.spacing.small
+-        implicitHeight: (Tokens.font.body.large.pointSize + Tokens.padding.small) * (root.props.recordingListExpanded ? 10 : 3)
+-        clip: true
++        model: {
++            const rows = [];
++            const currentYear = new Date().getFullYear();
++            for (const file of files.entries) {
++                const m = file.name.match(/^(.+)_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})-(\d{6})\.(mkv|mp4)$/);
++                if (!m) continue;
++                const year = Number(m[2]) === currentYear ? "" : "." + m[2].slice(2);
++                rows.push({
++                    path: file.path, name: file.name, app: m[1],
++                    date: m[4] + "." + m[3] + year, time: m[5] + ":" + m[6],
++                    stamp: m.slice(2, 9).join("")
++                });
++            }
++            return rows.sort((a, b) => b.stamp.localeCompare(a.stamp));
++        }
+ 
+         StyledScrollBar.vertical: StyledScrollBar {
+@@ -72,72 +133,68 @@
+         }
+ 
+-        delegate: RowLayout {
++        delegate: Item {
+             id: recording
+-
+-            required property FileSystemEntry modelData
+-            property string baseName
+-
+-            anchors.left: list.contentItem.left
+-            anchors.right: list.contentItem.right
+-            anchors.rightMargin: Tokens.spacing.small
+-            spacing: Tokens.spacing.extraSmall
+-
+-            Component.onCompleted: baseName = modelData.baseName
+-
+-            StyledText {
+-                Layout.fillWidth: true
+-                Layout.rightMargin: Tokens.spacing.extraSmall
+-                text: {
+-                    const time = recording.baseName;
+-                    const matches = time.match(/^recording_(\d{4})(\d{2})(\d{2})_(\d{2})-(\d{2})-(\d{2})/);
+-                    if (!matches)
+-                        return time;
+-                    const [year, month, day, hour, minute, second] = matches.slice(1).map(Number);
+-                    const date = new Date(year, month - 1, day, hour, minute, second);
+-                    const dateStr = date.toLocaleDateString(Qt.locale(), Locale.ShortFormat);
+-                    const timeStr = Tr.formatDateTime(date, Units.twelveHourClock ? "h:mm a" : "hh:mm");
+-                    // TRANSLATORS: %1 = date, %2 = time
+-                    return Tr.tr("Recording at %1 %2").arg(dateStr).arg(timeStr);
++            required property var modelData
++            required property int index
++            width: list.width - Tokens.spacing.small
++            height: list.rowHeight
++
++            Rectangle {
++                visible: recording.index > 0
++                width: parent.width
++                height: 1
++                color: Qt.alpha(Colours.palette.onSurfaceVariant, 0.1)
++            }
++
++            RowLayout {
++                anchors.fill: parent
++                spacing: Tokens.spacing.small
++
++                StyledText {
++                    Layout.fillWidth: true
++                    Layout.minimumWidth: 0
++                    elide: Text.ElideRight
++                    text: recording.modelData.app
++                    HoverHandler { id: hover }
++                    QQ.ToolTip.visible: hover.hovered
++                    QQ.ToolTip.delay: 350
++                    QQ.ToolTip.text: recording.modelData.name
+                 }
+-                color: Colours.palette.onSurfaceVariant
+-                elide: Text.ElideRight
+-            }
+ 
+-            IconButton {
+-                icon: "play_arrow"
+-                type: IconButton.Text
+-                onClicked: {
+-                    root.screenState.utilities = false;
+-                    root.screenState.sidebar = false;
+-                    Quickshell.execDetached([...GlobalConfig.general.apps.playback, recording.modelData.path]);
++                StyledText {
++                    Layout.preferredWidth: metrics.advanceWidth("00.00.00")
++                    horizontalAlignment: Text.AlignRight
++                    color: Colours.palette.onSurfaceVariant
++                    text: recording.modelData.date
+                 }
+-            }
+ 
+-            IconButton {
+-                icon: "content_cut"
+-                type: IconButton.Text
+-                onClicked: {
+-                    Replay.trim(recording.modelData.path);
+-                    root.screenState.utilities = false;
+-                    root.screenState.sidebar = false;
++                StyledText {
++                    Layout.preferredWidth: metrics.advanceWidth("00:00")
++                    horizontalAlignment: Text.AlignRight
++                    color: Colours.palette.onSurfaceVariant
++                    text: recording.modelData.time
+                 }
+-            }
+ 
+-            IconButton {
+-                icon: "folder"
+-                type: IconButton.Text
+-                onClicked: {
+-                    root.screenState.utilities = false;
+-                    root.screenState.sidebar = false;
+-                    Quickshell.execDetached([...GlobalConfig.general.apps.explorer, recording.modelData.path]);
++                IconButton {
++                    icon: "play_arrow"
++                    type: IconButton.Text
++                    onClicked: {
++                        Quickshell.execDetached([...GlobalConfig.general.apps.playback, recording.modelData.path]);
++                        root.dismiss();
++                    }
+                 }
+-            }
+ 
+-            IconButton {
+-                icon: "delete_forever"
+-                type: IconButton.Text
+-                label.color: Colours.palette.error
+-                stateLayer.color: Colours.palette.error
+-                onClicked: root.props.recordingConfirmDelete = recording.modelData.path
++                IconButton {
++                    icon: "more_vert"
++                    type: IconButton.Text
++                    onClicked: {
++                        const y = recording.mapToItem(list, 0, 0).y;
++                        actions.path = recording.modelData.path;
++                        actions.above = y + recording.height / 2 > list.height / 2;
++                        actions.marginY = actions.above ? y : y + recording.height;
++                        actions.active = null;
++                        actions.expanded = true;
++                    }
++                }
+             }
+         }

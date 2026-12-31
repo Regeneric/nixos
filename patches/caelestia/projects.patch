@@ -1,0 +1,77 @@
+--- a/modules/launcher/AppList.qml
++++ b/modules/launcher/AppList.qml
+@@ -3,4 +3,5 @@
+ import QtQuick
+ import Quickshell
++import Quickshell.Io
+ import Caelestia.Config
+ import Caelestia.Scheme
+@@ -22,4 +23,43 @@
+     readonly property string displayState: stateForText(displayText)
+ 
++    readonly property string projectPrefix: GlobalConfig.launcher.actionPrefix + "projects"
++    readonly property bool showProjects: screenState.launcher && isProjectQuery(search.text)
++
++    function isProjectQuery(text: string): bool {
++        return text === projectPrefix || text.startsWith(projectPrefix + " ");
++    }
++
++    onShowProjectsChanged: {
++        if (showProjects && !scan.running) {
++            projects.model = [];
++            scan.running = true;
++        }
++    }
++
++    Process {
++        id: scan
++        command: ["@helper@"]
++        stdout: StdioCollector {
++            onStreamFinished: projects.model = JSON.parse(text || "[]")
++        }
++    }
++
++    Variants {
++        id: projects
++        model: []
++
++        QtObject {
++            required property var modelData
++            readonly property string name: modelData.name
++            readonly property string desc: modelData.shell + " · " + modelData.path
++            readonly property string icon: "folder_code"
++
++            function onClicked(list: AppList): void {
++                Quickshell.execDetached(["@helper@", modelData.path]);
++                list.screenState.launcher = false;
++            }
++        }
++    }
++
+     function syncDisplayText(): void {
+         if (screenState.launcher && requestedState === displayState)
+@@ -43,4 +83,8 @@
+         switch (stateForText(text)) {
+         case "actions":
++            if (isProjectQuery(text)) {
++                const query = text.slice(projectPrefix.length).trim().toLowerCase();
++                return [...projects.instances].filter(p => p.desc.toLowerCase().includes(query));
++            }
+             return Actions.query(text);
+         case "calc":
+--- a/modules/launcher/services/Actions.qml
++++ b/modules/launcher/services/Actions.qml
+@@ -26,6 +26,12 @@
+         model: {
+             const enableDangerous = GlobalConfig.launcher.enableDangerousActions;
+-            return GlobalConfig.launcher.actions.values.filter(a => a.enabled && (enableDangerous || !a.dangerous));
++            const actions = GlobalConfig.launcher.actions.values.filter(a => a.enabled && (enableDangerous || !a.dangerous));
++            return [...actions, {
++                name: "projects",
++                description: "Open a project in VSCodium",
++                icon: "folder_code",
++                command: ["autocomplete", "projects"]
++            }];
+         }
+ 
+         Action {}

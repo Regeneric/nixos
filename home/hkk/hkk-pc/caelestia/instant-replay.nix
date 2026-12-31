@@ -20,6 +20,12 @@
       format  = "mkv";
     };
 
+    compression = {
+      enable   = true;
+      autoSave = true;
+      limitMiB = 10;
+    };
+
     audio.microphone = true;
 
     # Name recording based on active process
@@ -30,6 +36,7 @@
     #   };
     #   classes = {
     #     "cs2" = "counterstrike2";
+    #     "arma3_x64.exe" = "arma3";
     #   };
     #   processes = {
     #     "arma3_x64.exe" = "arma3";
@@ -39,9 +46,9 @@
 
     shortcuts = {
       save = {
-        "ALT + F8"  = 30; "MOD5 + F8"  = 30;    # Save last 30 seconds - Alt and AltGr
-        "ALT + F9"  = 60; "MOD5 + F9"  = 60;    # Save last 60 seconds - Alt and AltGr
-        "ALT + F10" = 90; "MOD5 + F10" = 90;    # Save last 90 seconds - Alt and AltGr
+        "ALT + F8"  = 30; "MOD5 + F8"  = 30;
+        "ALT + F9"  = 60; "MOD5 + F9"  = 60;
+        "ALT + F10" = 90; "MOD5 + F10" = 90;
       };
       toggleBuffer    = "ALT + SHIFT + F10";
       toggleRecording = "ALT + F11";

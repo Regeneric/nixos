@@ -3,8 +3,16 @@
 let
   cfg = config.hkk.desktop.instantReplay;
 
+  compressor = pkgs.writeShellScript "compress-replay" ''
+    export PATH=${lib.makeBinPath [ pkgs.ffmpeg-headless pkgs.libnotify ]}
+    exec ${pkgs.python3}/bin/python3 -IB ${./compress.py} "$@"
+  '';
+
   tool = pkgs.writeShellScriptBin "hkk-replay" ''
     export PATH="/run/current-system/sw/bin:/run/wrappers/bin:${lib.makeBinPath [ pkgs.pulseaudio pkgs.libnotify ]}:$PATH"
+    ${lib.optionalString cfg.compression.enable ''
+      export HKK_REPLAY_COMPRESS=${compressor}
+    ''}
     exec ${pkgs.python3}/bin/python3 -B ${./replay.py} "$@"
   '';
 
@@ -30,6 +38,7 @@ in
     systemd.user.services.hkk-replay = {
       Unit = {
         Description = "Instant Replay for Hyprland";
+        X-Restart-Triggers = [ "${settings}" ];
         PartOf      = [ session ];
         After       = [ session ];
       };

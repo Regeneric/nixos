@@ -10,6 +10,7 @@ in
     ./caps-lock-dot.nix
     ./clipboard.nix
     ./containers.nix
+    ./devshell.nix
     ./help.nix
     ./instant-replay.nix
     ./keybinds.nix
@@ -22,6 +23,7 @@ in
     ./peripherals.nix
     ./presentation.nix
     ./privacy.nix
+    ./projects.nix
     ./scan.nix
     ./system.nix
     ./usb.nix

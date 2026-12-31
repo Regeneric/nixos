@@ -73,5 +73,5 @@ pkgs.writeShellApplication {
         exit 2
         ;;
     esac
-  '' + builtins.readFile ./hkk-rebuild.sh;
+  '' + builtins.readFile ./hkk-rebuild.sh + "\n" + builtins.readFile ./history.sh;
 }

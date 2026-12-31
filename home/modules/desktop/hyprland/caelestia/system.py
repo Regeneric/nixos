@@ -149,11 +149,35 @@ def changes(diff):
     return rows
 
 
+def journal_rows():
+    fields = "PRIORITY,SYSLOG_IDENTIFIER,_COMM,_PID,_SYSTEMD_UNIT,_SYSTEMD_USER_UNIT,MESSAGE"
+    output = run("journalctl", "--boot", "--no-pager", "--quiet", "-p", "warning",
+                 "-n", "60", "--reverse", "--all", "--output=json", "--output-fields=" + fields)
+    rows = []
+    for line in output.splitlines():
+        record = json.loads(line)
+        stamp = datetime.datetime.fromtimestamp(int(record["__REALTIME_TIMESTAMP"]) / 1_000_000)
+        unit = record.get("_SYSTEMD_USER_UNIT") or record.get("_SYSTEMD_UNIT") or ""
+        source = record.get("SYSLOG_IDENTIFIER") or record.get("_COMM") or unit or "System"
+        message = record.get("MESSAGE")
+        if isinstance(message, list):
+            message = (bytes(message).decode(errors="replace") if all(isinstance(n, int) for n in message)
+                       else "\n".join(map(str, message)))
+        message = str(message or "Message unavailable").strip()
+        preview = re.sub(r"/nix/store/[a-z0-9]{32}-[^\s'\x22]*/", "…/", message)
+        rows.append({
+            "time": stamp.strftime("%H:%M:%S"), "date": stamp.strftime("%Y-%m-%d"),
+            "source": source, "unit": unit, "pid": record.get("_PID", ""),
+            "level": ("Emergency", "Alert", "Critical", "Error", "Warning")[int(record["PRIORITY"])],
+            "preview": " ".join(preview.split()), "message": message,
+        })
+    return rows
+
+
 def details(args):
     match args:
         case ["logs"]:
-            return run("journalctl", "--boot", "--no-pager", "--quiet", "-p", "warning",
-                       "-n", "60", "--output=short-iso") or "No visible warnings this boot."
+            return journal_rows()
         case ["diff", number] if re.fullmatch("[0-9]+", number):
             old = (PROFILES / f"system-{number}-link").resolve(strict=True)
             diff = run("nix", "--extra-experimental-features", "nix-command", "store",

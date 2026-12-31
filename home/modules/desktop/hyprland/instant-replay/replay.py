@@ -112,6 +112,20 @@ def rename(path, prefix):
             sp.Popen(["notify-send", "-a", "Instant Replay", "Recording saved", dest.name])
         except OSError:
             pass
+    return dest
+
+
+def queue_copy(path):
+    try:
+        sp.run([
+            "systemd-run", "--user", "--collect", "--quiet",
+            "--property=Nice=19", "--property=CPUWeight=idle",
+            "--property=CPUQuota=100%", "--property=IOSchedulingClass=idle",
+            "--property=UMask=0077", os.environ["HKK_REPLAY_COMPRESS"],
+            str(path), str(cfg["compression"]["limitMiB"]),
+        ], timeout=5, check=True)
+    except (OSError, KeyError, sp.SubprocessError) as error:
+        print("Could not schedule compression:", error, file=sys.stderr, flush=True)
 
 
 def microphone(pid, toggle=False):
@@ -150,6 +164,8 @@ async def gsr(*args, timeout=10):
 class Replay:
     def __init__(self):
         self.wanted = cfg["autoStart"]
+        copies = cfg.get("compression", {})
+        self.copies = copies.get("enable", False) and copies.get("autoSave", False)
         self.child = self.recording = self.mic = None
         self.pending_lock = self.retry = self.check = 0
         self.ready = self.saving = False
@@ -161,7 +177,7 @@ class Replay:
 
     def status(self):
         return dict(enabled=self.wanted, ready=self.ready, saving=self.saving,
-                    recording=self.recording, mic=self.mic, error=self.error)
+                    recording=self.recording, mic=self.mic, copies=self.copies, error=self.error)
 
     def publish(self):
         data = json.dumps(self.status())
@@ -264,6 +280,9 @@ class Replay:
         if self.blocked():
             raise RuntimeError("Session locked")
         self.error = ""
+        if args == ["copies"] and cfg.get("compression", {}).get("enable"):
+            self.copies = not self.copies
+            return
         if args == ["toggle"]:
             self.wanted = not self.wanted
             self.retry = 0
@@ -280,7 +299,9 @@ class Replay:
                 prefix = await asyncio.to_thread(game)
                 if self.blocked() or not self.ready:
                     return
-                rename(await gsr("save-replay", args[1], timeout=30), prefix)
+                path = rename(await gsr("save-replay", args[1], timeout=30), prefix)
+                if self.copies:
+                    await asyncio.to_thread(queue_copy, path)
             finally:
                 self.saving = False
             return

@@ -1,0 +1,161 @@
+--- a/modules/dashboard/SystemPage.qml
++++ b/modules/dashboard/SystemPage.qml
+@@ -52,3 +52,3 @@
+         triggeredOnStart: true
+-        running: root.live && root.page === 0
++        running: root.live && (root.page === 0 || root.page === 3)
+         repeat: true
+@@ -118,3 +118,3 @@
+             Repeater {
+-                model: ["Overview", "Generations", "View logs"]
++                model: ["Overview", "Generations", "View logs", "Rebuilds"]
+                 TextButton {
+@@ -248,3 +248,147 @@
+         RowLayout {
+-            visible: root.page !== 0
++            id: rebuilds
++            visible: root.page === 3
++            Layout.fillHeight: true
++            spacing: Tokens.spacing.large
++
++            property var snapshot: ({})
++            readonly property var history: snapshot.history ?? []
++            readonly property var last: snapshot.latest
++            readonly property real longest: Math.max(1, ...history.map(row => row.seconds))
++            property string size: "–"
++            property string checked: ""
++
++            FileView {
++                path: root.live && root.page === 3 ? "/nix/var/hkk-rebuilds.json" : ""
++                watchChanges: true
++                printErrors: false
++                onFileChanged: reload()
++                onLoadFailed: rebuilds.snapshot = ({})
++                onLoaded: {
++                    try {
++                        rebuilds.snapshot = JSON.parse(text());
++                    } catch (e) {
++                        rebuilds.snapshot = {};
++                    }
++                }
++            }
++
++            Process {
++                id: estimate
++                command: ["@rebuilds@", "estimate"]
++                stdout: StdioCollector {
++                    onStreamFinished: {
++                        try {
++                            const result = JSON.parse(text);
++                            rebuilds.size = result.size;
++                            rebuilds.checked = result.time;
++                        } catch (e) {
++                            rebuilds.size = "Unavailable";
++                            rebuilds.checked = "";
++                        }
++                    }
++                }
++            }
++
++            StyledRect {
++                Layout.fillWidth: true
++                Layout.preferredWidth: 400
++                Layout.fillHeight: true
++                color: Colours.tPalette.surfaceContainer
++                radius: Tokens.rounding.large
++
++                ColumnLayout {
++                    anchors.fill: parent
++                    anchors.margins: 20
++                    spacing: 16
++                    StyledText {
++                        text: "Rebuild time"
++                        font: Tokens.font.title.medium
++                        color: Colours.palette.primary
++                    }
++                    Repeater {
++                        model: rebuilds.history
++                        RowLayout {
++                            id: bar
++                            required property var modelData
++                            required property int index
++                            readonly property int seconds: modelData.seconds
++                            spacing: 14
++                            StyledText {
++                                Layout.minimumWidth: 52
++                                text: "#" + bar.modelData.generation
++                                color: Colours.palette.onSurfaceVariant
++                            }
++                            Rectangle {
++                                Layout.fillWidth: true
++                                height: 7
++                                radius: 4
++                                color: Colours.palette.surfaceContainerHighest
++                                Rectangle {
++                                    width: parent.width * bar.seconds / rebuilds.longest
++                                    height: parent.height
++                                    radius: 4
++                                    color: bar.index ? Colours.palette.secondary : Colours.palette.primary
++                                }
++                            }
++                            StyledText {
++                                Layout.minimumWidth: 76
++                                horizontalAlignment: Text.AlignRight
++                                text: Math.floor(bar.seconds / 60) + "m " + String(bar.seconds % 60).padStart(2, "0") + "s"
++                            }
++                        }
++                    }
++                    Item { Layout.fillHeight: true }
++                    StyledText {
++                        text: rebuilds.history.length ? "Up to 6 completed switches" : "No generation changes recorded yet"
++                        color: Colours.palette.onSurfaceVariant
++                    }
++                }
++            }
++
++            ColumnLayout {
++                Layout.preferredWidth: 352
++                Layout.fillWidth: true
++                Layout.fillHeight: true
++                spacing: Tokens.spacing.large
++                Card {
++                    heading: "Nix Store"
++                    Layout.preferredHeight: 156
++                    entries: [
++                        ["Unused paths (NAR)", estimate.running ? "Calculating…" : rebuilds.size],
++                        ["Last checked", rebuilds.checked || "–"]
++                    ]
++                    StyledText {
++                        anchors.left: parent.left
++                        anchors.leftMargin: 20
++                        anchors.bottom: parent.bottom
++                        anchors.bottomMargin: 14
++                        text: "May clear stale GC roots"
++                        color: Colours.palette.onSurfaceVariant
++                    }
++                    TextButton {
++                        anchors.right: parent.right
++                        anchors.top: parent.top
++                        anchors.margins: 14
++                        text: "Estimate"
++                        disabled: estimate.running
++                        onClicked: estimate.running = true
++                    }
++                }
++                Card {
++                    heading: "System status"
++                    Layout.preferredHeight: 156
++                    entries: [
++                        ["Last switch", !rebuilds.last ? "–" : (rebuilds.last.status === "complete"
++                            ? "#" + rebuilds.last.generation : "Unchanged") + " · "
++                            + Qt.formatDateTime(new Date(rebuilds.last.finished), "dd MMM hh:mm")],
++                        ["Kernel restart required", root.info.pending === undefined ? "–" : root.info.pending ? "Yes" : "No"],
++                        ["Failed services", root.info.failed?.[0]?.unavailable ? "–" : root.info.failed?.length]
++                    ]
++                }
++            }
++        }
++
++        RowLayout {
++            visible: root.page === 1 || root.page === 2
+             Layout.fillHeight: true

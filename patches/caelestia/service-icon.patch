@@ -9,7 +9,7 @@
 +            return "";
 +        if (summary === "Service failed")
 +            return "warning";
-+        if (summary === "Service recovered")
++        if (summary === "Service recovered" || summary === "System unchanged" || /^Switch to #[0-9]+ complete$/.test(summary))
 +            return "check_circle";
 +        return "";
 +    }

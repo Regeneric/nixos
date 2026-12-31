@@ -1,0 +1,123 @@
+--- a/services/Hypr.qml
++++ b/services/Hypr.qml
+@@ -22,4 +22,77 @@
+         const t = Hyprland.activeToplevel;
+         return isSpecialWorkspace(t?.workspace ?? null) || focusedWorkspace?.toplevels.values.length > 0 ? t : null;
++    }
++
++    readonly property int footPid: {
++        const win = activeToplevel?.lastIpcObject;
++        return ["foot", "hkk-dropdown"].includes(win?.class) ? (win.pid ?? 0) : 0;
++    }
++    readonly property int codiumPid: {
++        const win = activeToplevel?.lastIpcObject;
++        return win?.class === "codium" ? (win.pid ?? 0) : 0;
++    }
++    readonly property var devShell: {
++        if (footPid && stateFile.dataForWindow?.pid === footPid)
++            return stateFile.dataForWindow;
++        const project = lookup.result;
++        if (!codiumPid || codiumPid !== lookup.windowPid || !project)
++            return null;
++        const title = activeToplevel?.title ?? "";
++        const suffix = project.folder + " - VSCodium";
++        return title === suffix || title.endsWith(" - " + suffix) ? project : null;
++    }
++
++    Timer {
++        property int pid: root.codiumPid
++        interval: 80
++        onPidChanged: {
++            if (pid)
++                restart();
++            else
++                stop();
++        }
++        onTriggered: {
++            if (lookup.running) {
++                restart();
++                return;
++            }
++            lookup.result = null;
++            lookup.windowPid = pid;
++            lookup.command = ["@python@", "-IB", "@devshell@", String(pid)];
++            lookup.running = true;
++        }
++    }
++
++    Process {
++        id: lookup
++        property int windowPid: 0
++        property var result: null
++        stdout: StdioCollector {
++            onStreamFinished: {
++                try {
++                    lookup.result = JSON.parse(text);
++                } catch (e) {
++                    lookup.result = null;
++                }
++            }
++        }
++    }
++
++    FileView {
++        id: stateFile
++
++        property var dataForWindow: null
++        path: root.footPid ? Quickshell.env("XDG_RUNTIME_DIR") + "/hkk-devshell-" + root.footPid + ".json" : ""
++        watchChanges: true
++        printErrors: false
++        onFileChanged: reload()
++        onLoadFailed: dataForWindow = null
++        onLoaded: {
++            try {
++                dataForWindow = JSON.parse(text());
++            } catch (e) {
++                dataForWindow = null;
++            }
++        }
+     }
+ 
+--- a/modules/bar/components/ActiveWindow.qml
++++ b/modules/bar/components/ActiveWindow.qml
+@@ -17,4 +17,6 @@
+ 
+     readonly property string windowTitle: {
++        if (Hypr.devShell)
++            return (Hypr.codiumPid ? "VSCodium" : "foot") + " · " + Hypr.devShell.name;
+         const title = Hypr.activeToplevel?.title;
+         if (!title)
+--- a/modules/bar/popouts/ActiveWindow.qml
++++ b/modules/bar/popouts/ActiveWindow.qml
+@@ -84,4 +84,31 @@
+         }
+ 
++        ColumnLayout {
++            visible: !!Hypr.devShell
++            width: parent.width
++            spacing: Tokens.spacing.small
++
++            StyledText {
++                Layout.fillWidth: true
++                text: (Hypr.codiumPid ? "Project shell · " : "DevShell · ") + (Hypr.devShell?.name ?? "")
++                color: Colours.palette.primary
++                elide: Text.ElideRight
++            }
++
++            StyledText {
++                Layout.fillWidth: true
++                text: Hypr.devShell?.project ?? ""
++                elide: Text.ElideMiddle
++            }
++
++            StyledText {
++                Layout.fillWidth: true
++                visible: !!Hypr.devShell?.target
++                text: "Target · " + (Hypr.devShell?.target ?? "")
++                color: Colours.palette.onSurfaceVariant
++                elide: Text.ElideRight
++            }
++        }
++
+         ClippingWrapperRectangle {
+             color: "transparent"

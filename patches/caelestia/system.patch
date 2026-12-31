@@ -26,7 +26,7 @@
  
 --- /dev/null
 +++ b/modules/dashboard/SystemPage.qml
-@@ -0,0 +1,418 @@
+@@ -0,0 +1,523 @@
 +pragma ComponentBehavior: Bound
 +
 +import QtQuick
@@ -49,6 +49,7 @@
 +    property string output
 +    property string comparison
 +    property var changes: []
++    property var logs: []
 +
 +    implicitWidth: 768
 +    implicitHeight: page === 0 ? Math.max(424, 332 + health.implicitHeight) : 424
@@ -57,6 +58,7 @@
 +        if (!live || detail.running)
 +            return;
 +        changes = [];
++        logs = [];
 +        output = "Loading…";
 +        report.contentY = 0;
 +        detail.command = ["@helper@", ...args];
@@ -69,6 +71,7 @@
 +            output = "";
 +            comparison = "";
 +            changes = [];
++            logs = [];
 +            detail.running = false;
 +        }
 +    }
@@ -102,13 +105,18 @@
 +                if (!root.live)
 +                    return;
 +                const result = text.trim();
-+                if (root.page === 1 && result.startsWith("[")) {
++                if (result.startsWith("[")) {
 +                    try {
++                        if (root.page === 2) {
++                            root.logs = JSON.parse(result);
++                            root.output = root.logs.length ? "" : "No visible warnings this boot.";
++                            return;
++                        }
 +                        root.changes = JSON.parse(result);
 +                        root.output = root.changes.length ? "" : "No package changes.";
 +                        return;
 +                    } catch (e) {
-+                        root.output = "Unable to read the comparison.";
++                        root.output = root.page === 2 ? "Unable to read logs." : "Unable to read the comparison.";
 +                        return;
 +                    }
 +                }
@@ -151,6 +159,7 @@
 +                        root.page = index;
 +                        root.comparison = "";
 +                        root.changes = [];
++                        root.logs = [];
 +                        report.contentY = 0;
 +                        root.output = "Select a generation to compare with the current system.";
 +                        if (index === 2)
@@ -346,9 +355,105 @@
 +                            visible: rows.contentHeight > rows.height
 +                        }
 +                    }
++                    Item {
++                        visible: root.page === 2 && root.logs.length > 0
++                        Layout.fillWidth: true
++                        Layout.fillHeight: true
++
++                        ListView {
++                            id: journal
++                            anchors.fill: parent
++                            clip: true
++                            spacing: 21
++                            model: root.logs
++                            onModelChanged: positionViewAtBeginning()
++                            delegate: Column {
++                                id: eventRow
++                                required property var modelData
++                                required property int index
++                                property bool expanded: false
++                                width: journal.width - 12
++                                spacing: 8
++
++                                RowLayout {
++                                    width: parent.width
++                                    spacing: 10
++                                    StyledText {
++                                        Layout.preferredWidth: 76
++                                        text: eventRow.modelData.time
++                                        color: Colours.palette.onSurfaceVariant
++                                    }
++                                    MaterialIcon {
++                                        text: eventRow.modelData.level === "Warning" ? "warning" : "error"
++                                        color: level.color
++                                        fill: 1
++                                    }
++                                    StyledText {
++                                        id: level
++                                        Layout.preferredWidth: 100
++                                        text: eventRow.modelData.level
++                                        color: text === "Warning" ? Colours.palette.secondary : Colours.palette.error
++                                    }
++                                    StyledText {
++                                        Layout.fillWidth: true
++                                        textFormat: Text.PlainText
++                                        text: eventRow.modelData.source
++                                        elide: Text.ElideRight
++                                    }
++                                    MaterialIcon {
++                                        text: eventRow.expanded ? "expand_less" : "expand_more"
++                                        color: Colours.palette.onSurfaceVariant
++                                    }
++                                }
++
++                                StyledText {
++                                    x: 86
++                                    width: parent.width - x
++                                    visible: eventRow.expanded
++                                    textFormat: Text.PlainText
++                                    text: [eventRow.modelData.date, eventRow.modelData.unit,
++                                        eventRow.modelData.pid ? "PID " + eventRow.modelData.pid : ""].filter(Boolean).join("  ·  ")
++                                    color: Colours.palette.onSurfaceVariant
++                                    wrapMode: Text.Wrap
++                                    font: Tokens.font.label.medium
++                                }
++                                StyledText {
++                                    x: 86
++                                    width: parent.width - x
++                                    textFormat: Text.PlainText
++                                    text: eventRow.expanded ? eventRow.modelData.message : eventRow.modelData.preview
++                                    wrapMode: Text.Wrap
++                                    maximumLineCount: eventRow.expanded ? 2147483647 : 2
++                                    elide: eventRow.expanded ? Text.ElideNone : Text.ElideRight
++                                }
++                                Rectangle {
++                                    width: parent.width
++                                    height: 1
++                                    color: Colours.palette.outlineVariant
++                                    visible: eventRow.index < journal.count - 1
++                                }
++                                HoverHandler { cursorShape: Qt.PointingHandCursor }
++                                TapHandler {
++                                    onTapped: {
++                                        eventRow.expanded = !eventRow.expanded;
++                                        if (eventRow.expanded)
++                                            Qt.callLater(() => journal.positionViewAtIndex(eventRow.index, ListView.Beginning));
++                                    }
++                                }
++                            }
++                        }
++                        StyledScrollBar {
++                            anchors.right: parent.right
++                            anchors.rightMargin: -10
++                            anchors.top: parent.top
++                            anchors.bottom: parent.bottom
++                            flickable: journal
++                            visible: journal.contentHeight > journal.height
++                        }
++                    }
 +                    Flickable {
 +                        id: report
-+                        visible: !root.changes.length
++                        visible: !root.changes.length && !root.logs.length
 +                        Layout.fillWidth: true
 +                        Layout.fillHeight: true
 +                        contentWidth: width
