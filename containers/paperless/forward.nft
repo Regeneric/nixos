@@ -1,0 +1,6 @@
+chain forward {
+    type filter hook forward priority filter; policy accept;
+
+    iifname "ve-paperless" counter drop
+    oifname "ve-paperless" counter drop
+}

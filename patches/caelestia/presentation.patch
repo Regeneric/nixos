@@ -1,0 +1,133 @@
+--- a/services/Notifs.qml
++++ b/services/Notifs.qml
+@@ -17,2 +17,18 @@
+ 
++    property alias presenting: presentation.active
++
++    PersistentProperties {
++        id: presentation
++        reloadableId: "presentation"
++        property bool active: false
++    }
++
++    onPresentingChanged: if (presenting) store.closePopups()
++
++    CustomShortcut {
++        name: "togglePresentation"
++        description: "Toggle presentation mode"
++        onPressed: root.presenting = !root.presenting
++    }
++
+     readonly property alias store: store
+@@ -30,3 +46,3 @@
+     function shouldShowPopup(): bool {
+-        return !PersistentState.doNotDisturb && !ShellState.anySidebarOpen();
++        return !presenting && !PersistentState.doNotDisturb && !ShellState.anySidebarOpen();
+     }
+--- a/modules/bar/Bar.qml
++++ b/modules/bar/Bar.qml
+@@ -80,3 +80,3 @@
+             }
+-        } else if (id === "activeWindow" && Config.bar.popouts.activeWindow && Config.bar.activeWindow.showOnHover) {
++        } else if (id === "activeWindow" && !Notifs.presenting && Config.bar.popouts.activeWindow && Config.bar.activeWindow.showOnHover) {
+             popouts.currentName = id.toLowerCase();
+@@ -161,2 +161,3 @@
+                 delegate: EntryWrapper {
++                    visible: !Notifs.presenting
+                     ActiveWindow {
+@@ -185,3 +186,3 @@
+ 
+-                            readonly property int count: Notifs.list.length
++                            readonly property int count: Notifs.presenting ? 0 : Notifs.list.length
+                             visible: root.Config.sidebar.enabled
+@@ -201,3 +202,3 @@
+                                 anchors.centerIn: parent
+-                                text: "notifications"
++                                text: Notifs.presenting ? "present_to_all" : "notifications"
+                                 color: root.screenState.sidebar ? Colours.palette.primary : Colours.palette.onSurface
+--- a/modules/bar/popouts/Wrapper.qml
++++ b/modules/bar/popouts/Wrapper.qml
+@@ -34,2 +34,12 @@
+ 
++    Connections {
++        target: Notifs
++        function onPresentingChanged() {
++            if (Notifs.presenting && (root.currentName === "activewindow" || root.detachedMode === "winfo"))
++                root.close();
++        }
++    }
++
++    visible: !Notifs.presenting || (currentName !== "activewindow" && detachedMode !== "winfo")
++
+     // Dummy object so Tokens attached prop resolves to global config
+--- a/modules/notifications/Content.qml
++++ b/modules/notifications/Content.qml
+@@ -26,3 +26,3 @@
+     readonly property int nonAnimHeight: {
+-        if (list.count === 0)
++        if (Notifs.presenting || list.count === 0)
+             return 0;
+@@ -67,2 +67,3 @@
+     ClippingWrapperRectangle {
++        visible: !Notifs.presenting
+         anchors.fill: parent
+--- a/modules/sidebar/Content.qml
++++ b/modules/sidebar/Content.qml
+@@ -5,2 +5,3 @@
+ import qs.components
++import qs.services
+ 
+@@ -25,3 +26,11 @@
+ 
++            StyledText {
++                anchors.centerIn: parent
++                visible: Notifs.presenting
++                text: "Presentation mode"
++                font: Tokens.font.body.medium
++            }
++
+             NotifDock {
++                visible: !Notifs.presenting
+                 objectName: "sidebarNotifications"
+--- a/modules/lock/Content.qml
++++ b/modules/lock/Content.qml
+@@ -5,2 +5,3 @@
+ import qs.components
++import qs.services
+ 
+@@ -14,2 +15,4 @@
+     ColumnLayout {
++        opacity: Notifs.presenting ? 0 : 1
++        enabled: !Notifs.presenting
+         Layout.fillWidth: true
+@@ -39,2 +42,4 @@
+     ColumnLayout {
++        opacity: Notifs.presenting ? 0 : 1
++        enabled: !Notifs.presenting
+         Layout.fillWidth: true
+--- a/modules/utilities/toasts/Toasts.qml
++++ b/modules/utilities/toasts/Toasts.qml
+@@ -16,2 +16,4 @@
+     function shouldShowToast(toast: Toast): bool {
++        if (Notifs.presenting)
++            return false;
+         if (!Notifs.hasFullscreen())
+--- a/modules/utilities/cards/Toggles.qml
++++ b/modules/utilities/cards/Toggles.qml
+@@ -22,3 +22,4 @@
+ 
+-    readonly property var quickToggles: {
++    readonly property var quickToggles: [...configured, { id: "presentation", enabled: true }]
++    readonly property var configured: {
+         const seenIds = new Set();
+@@ -86,2 +87,10 @@
+ 
++                DelegateChoice {
++                    roleValue: "presentation"
++                    delegate: Toggle {
++                        icon: "present_to_all"
++                        checked: Notifs.presenting
++                        onClicked: Notifs.presenting = !Notifs.presenting
++                    }
++                }
+                 DelegateChoice {

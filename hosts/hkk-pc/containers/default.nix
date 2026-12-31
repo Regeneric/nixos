@@ -6,6 +6,7 @@
     ./karakeep.nix
     ./miniflux.nix
     ./pihole.nix
+    ./paperless.nix
     ./rssbridge.nix
     ./searchix.nix
     ./searxng.nix

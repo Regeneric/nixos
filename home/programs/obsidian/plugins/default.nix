@@ -3,6 +3,7 @@
 {
   imports = [
     ./properties.nix
+    ./paperless.nix
   ];
 
   programs.obsidian.defaultSettings = {

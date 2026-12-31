@@ -16,7 +16,6 @@ in
     systemd.services.forgejo-karakeep-token = {
       description = "Issue a temporary Forgejo token for Karakeep";
       after = [ "container@forgejo.service" ];
-      requisite = [ "container@forgejo.service" ];
       unitConfig.StopWhenUnneeded = true;
 
       environment = {
@@ -25,8 +24,8 @@ in
       };
 
       serviceConfig = {
-        Type                 = "oneshot";
-        RemainAfterExit      = true;
+        Type                 = "notify";
+        TimeoutStartSec      = "45s";
         DynamicUser          = true;
         StateDirectory       = "forgejo-karakeep-token";
         StateDirectoryMode   = "0700";
@@ -37,8 +36,7 @@ in
         PrivateDevices       = true;
         NoNewPrivileges      = true;
         LoadCredential       = "password:${config.sops.secrets."forgejo/password".path}";
-        ExecStart            = "${run} start";
-        ExecStopPost         = "${run} stop";
+        ExecStart            = run;
       };
     };
   };

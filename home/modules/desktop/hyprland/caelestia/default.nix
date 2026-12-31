@@ -19,13 +19,17 @@ in
     ./package.nix
     ./paired-workspaces.nix
     ./peripherals.nix
+    ./presentation.nix
+    ./privacy.nix
+    ./scan.nix
+    ./usb.nix
 
     ./game-mode
     ./theme
   ];
 
   xdg.configFile."mpv/scripts/caelestia.lua" =
-    lib.mkIf (config.programs.caelestia.enable && config.programs.mpv.enable) {
+    lib.mkIf (config.programs.mpv.enable && config.programs.caelestia.enable) {
       source = ./theme/mpv.lua;
     };
 

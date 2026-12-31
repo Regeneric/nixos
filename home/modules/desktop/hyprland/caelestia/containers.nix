@@ -12,6 +12,8 @@ let
     searxng         = "SearXNG";
     beszel          = "Beszel";
     changeio        = "ChangeDetection.io";
+    forgejo         = "Forgejo";
+    paperless       = "Paperless NGX";
   };
 
   entries = lib.mapAttrsToList (id: c:

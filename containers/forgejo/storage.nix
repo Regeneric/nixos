@@ -25,7 +25,7 @@ in
           cd -P -- "$base"
           for part in archives forgejo; do
             base="$base/$part"
-            mkdir -p -m 0750 -- "$part"
+            [[ -d "$part" ]] || mkdir -m 0750 -- "$part"
             cd -P -- "$part"
             [[ "$(pwd -P)" == "$base" ]] || exit 1
           done

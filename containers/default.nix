@@ -5,6 +5,7 @@
     ./forgejo
     ./karakeep
     ./miniflux
+    ./paperless
     ./pihole
     ./rssbridge
     ./searchix

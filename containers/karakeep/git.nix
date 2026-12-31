@@ -8,7 +8,7 @@ let
   dest  = import ../forgejo/web.nix forge;
   link  = forge.enable && forge.karakeep.enable;
   token = lib.optional link "forgejo-karakeep-token.service";
-  dir   = "${cfg.mount}/archive";
+  dir   = "${cfg.mount}/archives/karakeep";
   mountCheck = {
     RequiresMountsFor = cfg.mount;
     AssertPathIsMountPoint = cfg.mount;

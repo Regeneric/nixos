@@ -1,0 +1,59 @@
+--- a/modules/utilities/cards/Toggles.qml
++++ b/modules/utilities/cards/Toggles.qml
+@@ -21,5 +21,8 @@
+     required property BarPopouts.Wrapper popouts
+ 
+-    readonly property var quickToggles: [...configured, { id: "presentation", enabled: true }]
++    readonly property var quickToggles: [
++        ...configured.filter(item => item.id !== "settings"),
++        { id: "presentation", enabled: true }
++    ]
+     readonly property var configured: {
+         const seenIds = new Set();
+@@ -59,7 +62,26 @@
+         spacing: Tokens.spacing.medium
+ 
+-        StyledText {
+-            text: Tr.tr("Quick toggles")
+-            font: Tokens.font.body.medium
++        RowLayout {
++            Layout.fillWidth: true
++
++            StyledText {
++                Layout.fillWidth: true
++                text: Tr.tr("Quick toggles")
++                font: Tokens.font.body.medium
++            }
++
++            IconButton {
++                visible: root.configured.some(item => item.id === "settings")
++                implicitWidth: 48
++                implicitHeight: 32
++                icon: "settings"
++                isRound: true
++                inactiveColour: Colours.layer(Colours.palette.surfaceContainerHighest, 2)
++                inactiveOnColour: Colours.palette.onSurfaceVariant
++                onClicked: {
++                    root.screenState.utilities = false;
++                    WindowFactory.create();
++                }
++            }
+         }
+ 
+@@ -125,16 +147,4 @@
+                         }
+                     }
+-                }
+-                DelegateChoice {
+-                    roleValue: "settings"
+-                    delegate: Toggle {
+-                        icon: "settings"
+-                        inactiveOnColour: Colours.palette.onSurfaceVariant
+-                        isToggle: false
+-                        onClicked: {
+-                            root.screenState.utilities = false;
+-                            WindowFactory.create();
+-                        }
+-                    }
+                 }
+                 DelegateChoice {

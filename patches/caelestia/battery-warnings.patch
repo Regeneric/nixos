@@ -1,0 +1,40 @@
+--- a/services/Peripherals.qml
++++ b/services/Peripherals.qml
+@@ -13,2 +13,37 @@
+     property var localLevels: ({})
++    PersistentProperties {
++        id: alerts
++        reloadableId: "peripheral-batteries"
++        property var sent: ({})
++    }
++
++    Component.onCompleted: Qt.callLater(checkBatteries)
++    onLevelsChanged: Qt.callLater(checkBatteries)
++
++    function checkBatteries() {
++        const thresholds = @thresholds@;
++        for (const [key, device] of Object.entries(levels)) {
++            const level = device.level;
++            if (!Number.isFinite(level) || level < 0 || level > 100)
++                continue;
++
++            // Re-arm each threshold only after a rise of at least 3 points above it.
++            const sent = (alerts.sent[key] ?? []).filter(t => level < t + 3);
++            alerts.sent[key] = sent;
++            if (device.charging)
++                continue;
++
++            const low = thresholds.filter(t => level <= t);
++            if (!low.length || sent.includes(low[0]))
++                continue;
++
++            alerts.sent[key] = low;
++            Quickshell.execDetached([
++                "@notify@", "-a", "Peripherals", "-i", "battery-low-symbolic",
++                "-u", level <= 5 ? "critical" : "normal", "--",
++                device.name || names[key] || "Peripheral", "Low battery: " + level + "%"
++            ]);
++        }
++    }
++
+     readonly property var levels: {

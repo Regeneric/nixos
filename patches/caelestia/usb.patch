@@ -1,0 +1,339 @@
+--- a/modules/bar/Bar.qml
++++ b/modules/bar/Bar.qml
+@@ -21,4 +21,12 @@
+     readonly property int vPadding: Tokens.padding.large
+ 
++    Connections {
++        target: UsbStorage
++        function onDrivesChanged() {
++            if (!UsbStorage.drives.length && root.popouts.currentName === "usb")
++                root.popouts.hasCurrent = false;
++        }
++    }
++
+     function closeTray(): void {
+         if (!Config.bar.tray.compact)
+@@ -49,4 +57,10 @@
+             const items = (ch.item as PeripheralIcons).items;
+             const icon = items.childAt(items.width / 2, mapToItem(items, 0, y).y);
++            if (icon?.objectName === "usbStorage") {
++                popouts.currentName = "usb";
++                popouts.currentCenter = icon.mapToItem(root, 0, icon.height / 2).y;
++                popouts.hasCurrent = true;
++                return;
++            }
+             if (icon) {
+                 Peripherals.selected = icon.modelData;
+@@ -124,5 +138,5 @@
+                 const entries = root.Config.bar.entries.values.filter(e => e.enabled);
+                 const i = entries.findIndex(e => e.id === "statusIcons");
+-                if (i >= 0 && Object.keys(Peripherals.levels).length)
++                if (i >= 0 && (Object.keys(Peripherals.levels).length || UsbStorage.drives.length))
+                     entries.splice(i, 0, { id: "peripherals", enabled: true });
+                 return entries;
+@@ -250,5 +264,5 @@
+                 roleValue: "peripherals"
+                 delegate: EntryWrapper {
+-                    PeripheralIcons {}
++                    PeripheralIcons { bar: root }
+                 }
+             }
+--- a/modules/bar/components/PeripheralIcons.qml
++++ b/modules/bar/components/PeripheralIcons.qml
+@@ -9,4 +9,7 @@
+ 
+ StyledRect {
++    id: root
++    required property Item bar
++    readonly property var panel: bar.popouts
+     readonly property alias items: column
+ 
+@@ -47,4 +50,22 @@
+             }
+         }
++
++        StyledRect {
++            id: usb
++            objectName: "usbStorage"
++            visible: UsbStorage.drives.length > 0
++            readonly property bool opened: root.panel.hasCurrent && root.panel.currentName === "usb"
++            anchors.horizontalCenter: parent.horizontalCenter
++            width: 32
++            height: 32
++            radius: 16
++            color: opened ? Colours.palette.primary : "transparent"
++
++            MaterialIcon {
++                anchors.centerIn: parent
++                text: "usb"
++                color: usb.opened ? Colours.palette.onPrimary : Colours.palette.secondary
++            }
++        }
+     }
+ }
+--- a/modules/bar/popouts/Content.qml
++++ b/modules/bar/popouts/Content.qml
+@@ -129,4 +129,9 @@
+ 
+         Popout {
++            name: "usb"
++            sourceComponent: UsbPanel {}
++        }
++
++        Popout {
+             name: "peripheral"
+             sourceComponent: StyledText {
+--- /dev/null
++++ b/modules/bar/popouts/UsbPanel.qml
+@@ -0,0 +1,199 @@
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++import Caelestia.Config
++import Caelestia.Scheme
++import qs.components
++import qs.components.controls
++import qs.services
++
++Item {
++    id: root
++    implicitWidth: 360
++    implicitHeight: layout.implicitHeight
++
++    ColumnLayout {
++        id: layout
++        anchors.fill: parent
++        spacing: Tokens.spacing.medium
++
++        RowLayout {
++            Layout.fillWidth: true
++            StyledText {
++                Layout.fillWidth: true
++                text: "USB storage"
++                font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
++            }
++            StyledText {
++                readonly property int count: UsbStorage.drives.length
++                text: UsbStorage.busy ? "Working…" : count + (count === 1 ? " device" : " devices")
++                color: Colours.palette.onSurfaceVariant
++            }
++        }
++
++        StyledText {
++            Layout.fillWidth: true
++            visible: text.length > 0
++            textFormat: Text.PlainText
++            text: UsbStorage.error
++            wrapMode: Text.Wrap
++            maximumLineCount: 3
++            elide: Text.ElideRight
++            color: Colours.palette.error
++        }
++
++        Flickable {
++            id: list
++            Layout.fillWidth: true
++            implicitHeight: Math.min(480, contentHeight)
++            contentWidth: width
++            contentHeight: cards.implicitHeight
++            clip: true
++            boundsBehavior: Flickable.StopAtBounds
++
++            Column {
++                id: cards
++                width: list.width
++                spacing: Tokens.spacing.small
++
++                Repeater {
++                    model: UsbStorage.drives
++
++                    StyledRect {
++                        id: card
++                        required property var modelData
++                        width: cards.width
++                        implicitHeight: body.implicitHeight + 2 * Tokens.padding.large
++                        radius: Tokens.rounding.large
++                        color: Colours.tPalette.surfaceContainer
++
++                        ColumnLayout {
++                            id: body
++                            anchors.fill: parent
++                            anchors.margins: Tokens.padding.large
++                            spacing: Tokens.spacing.medium
++
++                            RowLayout {
++                                Layout.fillWidth: true
++                                spacing: Tokens.spacing.medium
++                                StyledRect {
++                                    implicitWidth: 42
++                                    implicitHeight: 42
++                                    radius: 21
++                                    color: Colours.palette.secondaryContainer
++                                    MaterialIcon {
++                                        anchors.centerIn: parent
++                                        text: card.modelData.volumes.some(v => v.unlock) ? "usb" : "hard_drive"
++                                        color: Colours.palette.onSecondaryContainer
++                                    }
++                                }
++                                ColumnLayout {
++                                    Layout.fillWidth: true
++                                    spacing: 2
++                                    StyledText {
++                                        Layout.fillWidth: true
++                                        textFormat: Text.PlainText
++                                        text: card.modelData.name
++                                        font: Tokens.font.body.medium
++                                        elide: Text.ElideRight
++                                    }
++                                    StyledText {
++                                        Layout.fillWidth: true
++                                        readonly property var parts: card.modelData.volumes
++                                        textFormat: Text.PlainText
++                                        text: parts.length === 1 ? root.describe(parts[0]) : parts.length + " partitions"
++                                        color: Colours.palette.onSurfaceVariant
++                                        elide: Text.ElideMiddle
++                                    }
++                                }
++                                IconButton {
++                                    icon: "eject"
++                                    isRound: true
++                                    inactiveColour: Colours.palette.surfaceContainerHighest
++                                    inactiveOnColour: Colours.palette.onSurfaceVariant
++                                    disabled: UsbStorage.busy || !card.modelData.eject
++                                    onClicked: UsbStorage.run(card.modelData.key, "eject")
++                                }
++                            }
++
++                            Repeater {
++                                model: card.modelData.volumes
++                                ColumnLayout {
++                                    id: part
++                                    required property var modelData
++                                    Layout.fillWidth: true
++                                    spacing: Tokens.spacing.small
++
++                                    StyledText {
++                                        Layout.fillWidth: true
++                                        visible: card.modelData.volumes.length > 1
++                                        textFormat: Text.PlainText
++                                        text: root.describe(part.modelData)
++                                        elide: Text.ElideMiddle
++                                    }
++                                    StyledProgressBar {
++                                        Layout.fillWidth: true
++                                        visible: part.modelData.used >= 0
++                                        value: Math.max(0, part.modelData.used) / 100
++                                        implicitHeight: 8
++                                    }
++                                    RowLayout {
++                                        Layout.fillWidth: true
++                                        visible: part.modelData.used >= 0
++                                        StyledText {
++                                            Layout.fillWidth: true
++                                            text: part.modelData.free + " free of " + part.modelData.size
++                                            color: Colours.palette.onSurfaceVariant
++                                        }
++                                        StyledText {
++                                            text: part.modelData.used + "% used"
++                                            color: Colours.palette.onSurfaceVariant
++                                        }
++                                    }
++                                    RowLayout {
++                                        Layout.fillWidth: true
++                                        Layout.topMargin: part.modelData.mounted ? Tokens.spacing.small : 0
++                                        Action {
++                                            visible: part.modelData.mounted
++                                            icon: "folder_open"
++                                            text: "Open in Thunar"
++                                            onClicked: UsbStorage.run(part.modelData.key, "open")
++                                        }
++                                        Action {
++                                            visible: part.modelData.filesystem
++                                            icon: part.modelData.mounted ? "upload" : "download"
++                                            text: part.modelData.mounted ? "Unmount" : "Mount"
++                                            type: part.modelData.mounted ? TextButton.Tonal : TextButton.Filled
++                                            onClicked: UsbStorage.run(part.modelData.key, part.modelData.mounted ? "unmount" : "mount")
++                                        }
++                                        Action {
++                                            visible: part.modelData.unlock || part.modelData.lock
++                                            icon: part.modelData.unlock ? "lock" : "lock_open"
++                                            text: part.modelData.unlock ? "Unlock" : "Lock"
++                                            type: TextButton.Tonal
++                                            onClicked: UsbStorage.run(part.modelData.key, part.modelData.unlock ? "unlock" : "lock")
++                                        }
++                                    }
++                                }
++                            }
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    function describe(v) {
++        return v.label + " · " + v.fmt + " · " + v.size;
++    }
++
++    component Action: IconTextButton {
++        Layout.fillWidth: true
++        disabled: UsbStorage.busy
++        isRound: true
++        verticalPadding: Tokens.padding.extraSmall
++        inactiveColour: type === TextButton.Filled ? Colours.palette.primaryContainer : Colours.palette.surfaceContainerHighest
++        inactiveOnColour: type === TextButton.Filled ? Colours.palette.onPrimaryContainer : Colours.palette.onSurfaceVariant
++    }
++}
+--- /dev/null
++++ b/services/UsbStorage.qml
+@@ -0,0 +1,49 @@
++pragma Singleton
++
++import QtQuick
++import Quickshell
++import Quickshell.Io
++
++Singleton {
++    id: root
++
++    property var drives: []
++    property string error
++    property bool busy
++
++    function run(key, action) {
++        if (busy || !helper.running)
++            return;
++        busy = true;
++        error = "";
++        helper.write(JSON.stringify([key, action]) + "\n");
++    }
++
++    Process {
++        id: helper
++        command: ["@helper@"]
++        stdinEnabled: true
++        running: true
++        stdout: SplitParser {
++            onRead: line => {
++                const state = JSON.parse(line);
++                root.drives = state.drives;
++                if (state.done) {
++                    root.busy = false;
++                    root.error = state.error;
++                }
++            }
++        }
++        onExited: {
++            root.drives = [];
++            root.busy = false;
++            restartTimer.restart();
++        }
++    }
++
++    Timer {
++        id: restartTimer
++        interval: 5000
++        onTriggered: helper.running = true
++    }
++}

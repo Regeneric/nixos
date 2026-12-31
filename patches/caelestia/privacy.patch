@@ -1,0 +1,102 @@
+--- /dev/null
++++ b/services/Privacy.qml
+@@ -0,0 +1,52 @@
++pragma Singleton
++
++import QtQuick
++import Quickshell
++import Quickshell.Services.Pipewire
++
++Singleton {
++    PwObjectTracker {
++        objects: [...Pipewire.nodes.values, ...Pipewire.linkGroups.values]
++    }
++
++    readonly property var ignore: (@ignore@)
++    readonly property bool replay: @replay@
++    readonly property string summary: describe(Pipewire.linkGroups.values, replay)
++
++    function describe(links, buffering) {
++        const rows = new Set();
++        if (buffering && !ignore.screen.includes("hkk-replay"))
++            rows.add("Screen: Instant Replay");
++
++        for (const link of links) {
++            const src = link?.source;
++            const dst = link?.target;
++            if (link?.state !== PwLinkState.Active || !src?.ready || !dst?.ready)
++                continue;
++
++            const s = src.properties;
++            const d = dst.properties;
++            const binary = d["application.process.binary"];
++            const name = d["application.name"] || binary || dst.description || dst.name || "Unknown";
++            const id = String(d["application.id"] || "").toLowerCase();
++            const app = id === "hkk-replay" ? "Instant Replay" : name;
++            const ignored = list => (id && list.includes(id)) || list.includes(name.toLowerCase());
++
++            if (s["media.class"] === "Audio/Source" && d["media.class"] === "Stream/Input/Audio") {
++                if (ignored(ignore.microphone))
++                    continue;
++                const muted = src.audio?.muted || dst.audio?.muted;
++                rows.add("Microphone: " + app + (muted ? " (muted)" : ""));
++            } else if (s["media.class"] === "Video/Source" || d["media.class"] === "Stream/Input/Video") {
++                const info = [src.name, src.description, s["media.name"], s["media.role"],
++                              s["application.process.binary"], s["application.name"]].join(" ");
++                const screen = /xdph[-_]|xdg-desktop-portal|screencast|screen[ _-]?shar|wayland[-_]/i.test(info);
++                const camera = /camera|v4l2|libcamera|webcam/i.test(info + " " + s["device.api"]);
++                if (screen ? ignored(ignore.screen) : camera && ignored(ignore.camera))
++                    continue;
++                rows.add((screen ? "Screen: " : camera ? "Camera: " : "Video: ") + app);
++            }
++        }
++        return [...rows].sort().join("\n");
++    }
++}
+--- a/modules/bar/components/StatusIcons.qml
++++ b/modules/bar/components/StatusIcons.qml
+@@ -63,5 +63,12 @@
+                 id: model
+ 
+-                values: root.Config.bar.statusIcons.values.filter(e => e.enabled)
++                values: {
++                    const entries = root.Config.bar.statusIcons.values.filter(e => e.enabled);
++                    if (Privacy.summary) {
++                        const i = entries.findIndex(e => e.id === "audio");
++                        entries.splice(Math.max(0, i), 0, { id: "privacy", enabled: true });
++                    }
++                    return entries;
++                }
+             }
+ 
+@@ -77,4 +84,15 @@
+                         }
+                     }
++                }
++                DelegateChoice {
++                    roleValue: "privacy"
++                    delegate: EntryWrapper {
++                        MaterialIcon {
++                            text: "privacy_tip"
++                            color: Colours.palette.primary
++                            fontStyle: Tokens.font.icon.medium
++                            fill: 1
++                        }
++                    }
+                 }
+                 DelegateChoice {
+--- a/modules/bar/popouts/Content.qml
++++ b/modules/bar/popouts/Content.qml
+@@ -39,2 +39,12 @@
+         Popout {
++            name: "privacy"
++            sourceComponent: StyledText {
++                text: Privacy.summary || "No active capture"
++                font: Tokens.font.body.medium
++                wrapMode: Text.WrapAnywhere
++                width: Math.min(implicitWidth, 380)
++            }
++        }
++
++        Popout {
+             id: networkPopout
