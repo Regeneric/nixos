@@ -1,0 +1,125 @@
+--- a/modules/utilities/cards/Toggles.qml
++++ b/modules/utilities/cards/Toggles.qml
+@@ -48,5 +48,5 @@
+     }
+-    readonly property int splitIndex: Math.ceil(quickToggles.length / 2)
+-    readonly property bool needExtraRow: quickToggles.length > 6
++    readonly property var tiles: [...quickToggles, { id: "privateClipboard", enabled: true }]
++    readonly property int rows: Math.min(3, tiles.length)
+ 
+     implicitHeight: layout.implicitHeight + Tokens.padding.extraLargeIncreased
+@@ -86,11 +86,11 @@
+         }
+ 
+-        QuickToggleRow {
+-            model: root.needExtraRow ? root.quickToggles.slice(0, root.splitIndex) : root.quickToggles
+-        }
+-
+-        QuickToggleRow {
+-            visible: root.needExtraRow
+-            model: root.needExtraRow ? root.quickToggles.slice(root.splitIndex) : []
++        Repeater {
++            model: root.rows
++            delegate: QuickToggleRow {
++                required property int index
++                readonly property real perRow: root.tiles.length / root.rows
++                model: root.tiles.slice(Math.ceil(index * perRow), Math.ceil((index + 1) * perRow))
++            }
+         }
+     }
+@@ -117,4 +117,13 @@
+                 }
+                 DelegateChoice {
++                    roleValue: "privateClipboard"
++                    delegate: Toggle {
++                        icon: "content_paste_off"
++                        checked: PrivateClipboard.active
++                        disabled: PrivateClipboard.busy
++                        onClicked: PrivateClipboard.toggle()
++                    }
++                }
++                DelegateChoice {
+                     roleValue: "wifi"
+                     delegate: Toggle {
+--- a/modules/bar/components/StatusIcons.qml
++++ b/modules/bar/components/StatusIcons.qml
+@@ -59,4 +59,15 @@
+         spacing: 0
+ 
++        MaterialIcon {
++            property string name: "privateclipboard"
++            Layout.alignment: Qt.AlignHCenter
++            Layout.bottomMargin: root.spacing
++            visible: PrivateClipboard.active
++            text: "content_paste_off"
++            color: Colours.palette.primary
++            fontStyle: Tokens.font.icon.medium
++            fill: 1
++        }
++
+         Repeater {
+             model: ScriptModel {
+--- a/modules/bar/popouts/Content.qml
++++ b/modules/bar/popouts/Content.qml
+@@ -47,4 +47,12 @@
+                     screenState: root.screenState
+                 }
++            }
++        }
++
++        Popout {
++            name: "privateclipboard"
++            sourceComponent: StyledText {
++                text: "Private clipboard · History paused"
++                font: Tokens.font.body.medium
+             }
+         }
+--- /dev/null
++++ b/services/PrivateClipboard.qml
+@@ -0,0 +1,46 @@
++pragma Singleton
++
++import QtQuick
++import Quickshell
++import Quickshell.Io
++
++Singleton {
++    id: root
++
++    property bool active: false
++    readonly property string unit: "hkk-private-clipboard.service"
++    readonly property bool busy: action.running
++
++    function toggle(): void {
++        if (busy || check.running)
++            return;
++        action.command = ["@systemctl@", "--user", active ? "stop" : "start", unit];
++        action.running = true;
++    }
++
++    Process {
++        id: action
++        onExited: (code, status) => {
++            if (code !== 0)
++                Quickshell.execDetached(["@notify@", "Clipboard history", "Could not change private mode"]);
++            check.running = true;
++        }
++    }
++
++    Process {
++        id: check
++        command: ["@systemctl@", "--user", "is-active", "--quiet", root.unit]
++        running: true
++        onExited: (code, status) => {
++            if (code === 0 || code === 3 || code === 4)
++                root.active = code === 0;
++        }
++    }
++
++    Timer {
++        interval: 2000
++        repeat: true
++        running: root.active && !root.busy
++        onTriggered: check.running = true
++    }
++}

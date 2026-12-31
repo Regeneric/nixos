@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/services/Privacy.qml
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,60 @@
 +pragma Singleton
 +
 +import QtQuick
@@ -14,10 +14,16 @@
 +
 +    readonly property var ignore: (@ignore@)
 +    readonly property bool replay: @replay@
-+    readonly property string summary: describe(Pipewire.linkGroups.values, replay)
++    readonly property var capture: describe(Pipewire.linkGroups.values, replay)
++    readonly property string summary: @indicator@ ? capture.summary : ""
++
++    function sharing(excluded) {
++        return capture.screens.some(keys => !keys.some(key => excluded.includes(key)));
++    }
 +
 +    function describe(links, buffering) {
 +        const rows = new Set();
++        const screens = buffering ? [["hkk-replay"]] : [];
 +        if (buffering && !ignore.screen.includes("hkk-replay"))
 +            rows.add("Screen: Instant Replay");
 +
@@ -45,12 +51,14 @@
 +                              s["application.process.binary"], s["application.name"]].join(" ");
 +                const screen = /xdph[-_]|xdg-desktop-portal|screencast|screen[ _-]?shar|wayland[-_]/i.test(info);
 +                const camera = /camera|v4l2|libcamera|webcam/i.test(info + " " + s["device.api"]);
++                if (screen)
++                    screens.push([id, name, binary].filter(Boolean).map(v => String(v).toLowerCase()));
 +                if (screen ? ignored(ignore.screen) : camera && ignored(ignore.camera))
 +                    continue;
 +                rows.add((screen ? "Screen: " : camera ? "Camera: " : "Video: ") + app);
 +            }
 +        }
-+        return [...rows].sort().join("\n");
++        return { summary: [...rows].sort().join("\n"), screens };
 +    }
 +}
 --- a/modules/bar/components/StatusIcons.qml

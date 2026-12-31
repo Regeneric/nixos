@@ -1,0 +1,63 @@
+--- a/components/widgets/notifs/NotifAvatar.qml
++++ b/components/widgets/notifs/NotifAvatar.qml
+@@ -27,6 +27,16 @@
+     property string shownImage
+     property string shownIcon
+ 
++    readonly property string healthIcon: {
++        if (owner?.appName !== "System")
++            return "";
++        if (summary === "Service failed")
++            return "warning";
++        if (summary === "Service recovered")
++            return "check_circle";
++        return "";
++    }
++
+     readonly property color fillColour: urgency === NotifData.Critical ? Colours.palette.primary : urgency === NotifData.Low ? lowFillColour : Colours.palette.secondaryContainer
+     readonly property color iconColour: urgency === NotifData.Critical ? Colours.palette.onPrimary : urgency === NotifData.Low ? Colours.palette.onSurfaceVariant : Colours.palette.onSecondaryContainer
+ 
+@@ -76,8 +86,26 @@
+         }
+     }
+ 
++    Loader {
++        anchors.fill: parent
++        active: root.healthIcon !== ""
++        sourceComponent: StyledRect {
++            radius: Tokens.rounding.full
++            color: root.fillColour
++
++            MaterialIcon {
++                anchors.centerIn: parent
++                text: root.healthIcon
++                fontStyle: Tokens.font.icon.medium
++                color: root.iconColour
++                fill: 1
++            }
++        }
++    }
++
+     MaterialShape {
+         id: bgShape
++        visible: !root.healthIcon
+ 
+         anchors.fill: parent
+         shape: contentLoader.sourceComponent === materialIconComp && root.urgency === NotifData.Critical ? MaterialShape.SoftBurst : MaterialShape.Circle
+@@ -98,6 +126,7 @@
+ 
+     Item {
+         anchors.fill: parent
++        visible: !root.healthIcon
+         layer.enabled: true
+         layer.effect: Mask {
+             maskSource: bgShape
+@@ -117,7 +146,7 @@
+         anchors.right: parent.right
+         anchors.bottom: parent.bottom
+         active: opacity > 0
+-        opacity: root.icon && root.image ? 1 : 0
++        opacity: !root.healthIcon && root.icon && root.image ? 1 : 0
+ 
+         sourceComponent: StyledRect {
+             implicitWidth: Tokens.sizes.notifs.badge

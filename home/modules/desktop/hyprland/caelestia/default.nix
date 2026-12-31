@@ -14,6 +14,7 @@ in
     ./instant-replay.nix
     ./keybinds.nix
     ./lock.nix
+    ./network.nix
     ./night-light.nix
     ./notifications.nix
     ./package.nix
@@ -22,6 +23,7 @@ in
     ./presentation.nix
     ./privacy.nix
     ./scan.nix
+    ./system.nix
     ./usb.nix
 
     ./game-mode

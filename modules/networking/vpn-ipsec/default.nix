@@ -6,16 +6,16 @@ let
   secret = name: key:
     config.sops.placeholder."vpn/${name}/${key}";
 
-  connectionFiles = {
-    conpeek-prod = ./connections/conpeek-prod.nix;
-    conpeek-dev  = ./connections/conpeek-dev.nix;
-  };
+  availableProfiles = lib.mapAttrsToList
+    (file: _: lib.removeSuffix ".nix" file)
+    (lib.filterAttrs
+      (file: kind: kind == "regular" && lib.hasSuffix ".nix" file)
+      (builtins.readDir ./connections));
 
-  connections = lib.mapAttrs
-    (_: file: import file { inherit secret; })
-    connectionFiles;
+  tunnelNames = lib.unique cfg.profiles;
 
-  tunnelNames = builtins.attrNames connectionFiles;
+  connections = lib.genAttrs tunnelNames
+    (name: import (./connections + "/${name}.nix") { inherit secret; });
 
   secretNames = [
     "right"
@@ -99,12 +99,18 @@ let
 
 in
 {
+  options.services.strongswan.profiles = lib.mkOption {
+    type = lib.types.listOf (lib.types.enum availableProfiles);
+    default = [];
+    description = "IPsec profiles from the connections directory enabled on this host.";
+  };
+
   config = lib.mkMerge [
     {
-      services.strongswan.enable = lib.mkDefault true;
+      services.strongswan.enable = lib.mkDefault (tunnelNames != []);
     }
 
-    (lib.mkIf cfg.enable {
+    (lib.mkIf (cfg.enable && tunnelNames != []) {
       nixpkgs.overlays = [
         (final: prev: {
           strongswan = prev.strongswan.overrideAttrs (old: {

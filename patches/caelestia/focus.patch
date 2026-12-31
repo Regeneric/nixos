@@ -1,0 +1,466 @@
+--- a/modules/bar/Bar.qml
++++ b/modules/bar/Bar.qml
+@@ -58,2 +58,4 @@
+             const clock = column.childAt(column.width / 2, mapToItem(column, 0, y).y);
++            if (clock?.objectName === "focusBell" && popouts.currentName === "focusMode" && popouts.hasCurrent)
++                return;
+             if (clock?.objectName !== "taskbarClock") {
+@@ -216,2 +218,3 @@
+                             id: bell
++                            objectName: "focusBell"
+ 
+@@ -225,3 +228,15 @@
+                                 radius: Tokens.rounding.full
+-                                onClicked: {
++                                acceptedButtons: Qt.LeftButton | Qt.RightButton
++                                onClicked: mouse => {
++                                    if (mouse.button === Qt.RightButton) {
++                                        const panel = root.popouts;
++                                        if (panel.hasCurrent && panel.currentName === "focusMode") {
++                                            panel.close();
++                                            return;
++                                        }
++                                        panel.currentCenter = bell.mapToItem(root, 0, bell.height / 2).y;
++                                        panel.currentName = "focusMode";
++                                        panel.hasCurrent = true;
++                                        return;
++                                    }
+                                     root.popouts.close();
+@@ -234,3 +249,3 @@
+                                 text: Notifs.presenting ? "present_to_all" : "notifications"
+-                                color: root.screenState.sidebar ? Colours.palette.primary : Colours.palette.onSurface
++                                color: (root.screenState.sidebar || FocusMode.active) ? Colours.palette.primary : Colours.palette.onSurface
+                             }
+--- a/modules/bar/popouts/Content.qml
++++ b/modules/bar/popouts/Content.qml
+@@ -31,4 +31,9 @@
+         anchors.fill: parent
+         anchors.margins: Tokens.padding.large
++
++        Popout {
++            name: "focusMode"
++            sourceComponent: FocusPanel { popouts: root.popouts }
++        }
+ 
+         Popout {
+--- a/modules/bar/popouts/Wrapper.qml
++++ b/modules/bar/popouts/Wrapper.qml
+@@ -108,5 +108,5 @@
+ 
+     Binding {
+-        when: root.isDetached || (root.hasCurrent && root.currentName === "wirelesspassword")
++        when: root.isDetached || (root.hasCurrent && ["wirelesspassword", "focusMode"].includes(root.currentName))
+ 
+         target: QsWindow.window
+--- a/services/Notifs.qml
++++ b/services/Notifs.qml
+@@ -84,3 +84,3 @@
+                 return;
+-            store.add(notif, root.shouldShowPopup());
++            store.add(notif, root.shouldShowPopup() && !FocusMode.silences(notif));
+         }
+--- /dev/null
++++ b/services/FocusMode.qml
+@@ -0,0 +1,49 @@
++pragma Singleton
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import Quickshell
++
++Singleton {
++    id: root
++
++    readonly property var settings: (@focusConfig@)
++    property double until: 0
++    property int minutes: 0
++    property var muted: []
++    readonly property bool active: until > 0
++
++    function key(value) {
++        return String(value || "").trim().toLowerCase().replace(/\.desktop$/, "");
++    }
++
++    function start(selected, duration) {
++        if (!selected.length || !settings.durations.includes(duration))
++            return;
++        muted = [...new Set(selected.reduce((keys, app) => keys.concat(app.keys), []))];
++        minutes = duration;
++        until = Date.now() + duration * 60000;
++    }
++
++    function stop() {
++        until = 0;
++        minutes = 0;
++        muted = [];
++    }
++
++    function silences(notif) {
++        return Date.now() < until && (muted.includes(key(notif.desktopEntry))
++            || muted.includes(key(notif.appName)));
++    }
++
++    Timer {
++        interval: 1000
++        repeat: true
++        running: root.active
++        onTriggered: {
++            root.minutes = Math.ceil((root.until - Date.now()) / 60000);
++            if (root.minutes <= 0)
++                root.stop();
++        }
++    }
++}
+--- /dev/null
++++ b/modules/bar/popouts/FocusPanel.qml
+@@ -0,0 +1,350 @@
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++import Quickshell
++import Quickshell.Widgets
++import Caelestia.Config
++import Caelestia.Scheme
++import qs.components
++import qs.services
++import qs.utils
++
++Item {
++    id: root
++
++    required property PopoutState popouts
++    implicitWidth: Math.max(360, Tokens.sizes.bar.audioWidth)
++    implicitHeight: layout.implicitHeight + 12
++
++    readonly property int rowHeight: Math.max(48, Math.ceil(bodyMetrics.height) + 22)
++    FontMetrics {
++        id: bodyMetrics
++        font: Tokens.font.body.small
++    }
++
++    property int duration: FocusMode.settings.defaultDuration
++    property var selected: []
++
++    readonly property var apps: {
++        const entries = [];
++        const seen = new Set();
++        const hidden = FocusMode.settings.hiddenApps;
++        for (const app of DesktopEntries.applications.values) {
++            const keys = [FocusMode.key(app.id), FocusMode.key(app.name)].filter(Boolean);
++            if (!keys.length)
++                continue;
++            keys.forEach(k => seen.add(k));
++            const hide = typeof Strings.matchesApp === "function"
++                ? Strings.matchesApp(hidden, app)
++                : Strings.testRegexList(hidden, app.id);
++            if (hide || Strings.testRegexList(hidden, app.name))
++                continue;
++            entries.push({name: app.name || app.id, icon: app.icon, keys});
++        }
++        for (const name of [...Notifs.groups].map(g => g.appName).concat(FocusMode.settings.defaultMutedApps)) {
++            const k = FocusMode.key(name);
++            if (!k || seen.has(k) || Strings.testRegexList(hidden, name) || Strings.testRegexList(hidden, k))
++                continue;
++            seen.add(k);
++            entries.push({name, icon: "", keys: [k]});
++        }
++        return entries.sort((a, b) => a.name.localeCompare(b.name));
++    }
++
++    function toggle(app) {
++        const id = app.keys[0];
++        selected = selected.some(a => a.keys[0] === id)
++            ? selected.filter(a => a.keys[0] !== id) : [...selected, app];
++    }
++
++    Component.onCompleted: {
++        const defaults = FocusMode.settings.defaultMutedApps.map(v => FocusMode.key(v));
++        selected = apps.filter(app => app.keys.some(k => defaults.includes(k)));
++    }
++
++    ColumnLayout {
++        id: layout
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.verticalCenter: parent.verticalCenter
++        spacing: 16
++
++        RowLayout {
++            Layout.fillWidth: true
++            Layout.leftMargin: 4
++            Layout.rightMargin: 6
++            spacing: 12
++            MaterialIcon {
++                text: "notifications_paused"
++                fontStyle: Tokens.font.icon.medium
++            }
++            StyledText {
++                Layout.fillWidth: true
++                text: "Focus mode"
++                font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
++            }
++            StyledText {
++                text: FocusMode.active ? FocusMode.minutes + " min" : "Off"
++                color: Colours.palette.onSurfaceVariant
++            }
++        }
++
++        StyledRect {
++            visible: !FocusMode.active
++            Layout.fillWidth: true
++            implicitHeight: choices.implicitHeight + 12
++            radius: choices.rows === 1 ? Tokens.rounding.full : Tokens.rounding.large
++            color: Colours.palette.surfaceContainer
++
++            GridLayout {
++                id: choices
++                anchors.fill: parent
++                anchors.margins: 6
++                columnSpacing: 4
++                rowSpacing: 6
++                readonly property int labelWidth: Math.ceil(Math.max(...FocusMode.settings.durations.map(m =>
++                    bodyMetrics.advanceWidth(m % 60 === 0 ? m / 60 + " h" : m + " min"))))
++                columns: Math.min(FocusMode.settings.durations.length, (root.width - 24) / 4 >= labelWidth + 24 ? 4 : 2)
++                rows: Math.ceil(FocusMode.settings.durations.length / columns)
++                uniformCellWidths: true
++
++                Repeater {
++                    model: FocusMode.settings.durations
++                    StyledRect {
++                        id: choice
++                        required property int modelData
++                        readonly property bool chosen: root.duration === modelData
++                        Layout.fillWidth: true
++                        implicitHeight: Math.max(38, Math.ceil(bodyMetrics.height) + 14)
++                        radius: Tokens.rounding.full
++                        color: chosen ? Colours.palette.primary : "transparent"
++                        StateLayer { onClicked: root.duration = choice.modelData }
++                        StyledText {
++                            anchors.centerIn: parent
++                            text: choice.modelData % 60 === 0 ? choice.modelData / 60 + " h" : choice.modelData + " min"
++                            color: choice.chosen ? Colours.palette.onPrimary : Colours.palette.onSurfaceVariant
++                        }
++                    }
++                }
++            }
++        }
++
++        StyledRect {
++            Layout.fillWidth: true
++            implicitHeight: root.rowHeight
++            radius: Tokens.rounding.full
++            color: Colours.palette.surfaceContainerHigh
++            border.width: search.activeFocus ? 1 : 0
++            border.color: Colours.palette.primary
++
++            RowLayout {
++                anchors.fill: parent
++                anchors.leftMargin: 18
++                anchors.rightMargin: 14
++                spacing: 12
++                MaterialIcon {
++                    text: "search"
++                    color: Colours.palette.onSurfaceVariant
++                    fontStyle: Tokens.font.icon.medium
++                }
++                TextInput {
++                    id: search
++                    Layout.fillWidth: true
++                    Layout.minimumWidth: 0
++                    Layout.preferredWidth: 1
++                    Layout.fillHeight: true
++                    verticalAlignment: TextInput.AlignVCenter
++                    clip: true
++                    font: Tokens.font.body.small
++                    color: Colours.palette.onSurface
++                    selectionColor: Colours.palette.primary
++                    selectedTextColor: Colours.palette.onPrimary
++                    onTextChanged: list.positionViewAtBeginning()
++                    StyledText {
++                        anchors.verticalCenter: parent.verticalCenter
++                        width: parent.width
++                        elide: Text.ElideRight
++                        visible: !search.text
++                        text: "Search apps and senders"
++                        color: Colours.palette.onSurfaceVariant
++                    }
++                }
++                Item {
++                    visible: search.text.length > 0
++                    implicitWidth: 32
++                    implicitHeight: 32
++                    MaterialIcon {
++                        anchors.centerIn: parent
++                        text: "close"
++                    }
++                    StateLayer {
++                        radius: Tokens.rounding.full
++                        onClicked: search.clear()
++                    }
++                }
++            }
++        }
++
++        RowLayout {
++            Layout.fillWidth: true
++            Layout.leftMargin: 6
++            Layout.rightMargin: 6
++            Layout.topMargin: 4
++            spacing: 16
++            StyledText {
++                Layout.fillWidth: true
++                Layout.minimumWidth: 0
++                wrapMode: Text.WordWrap
++                font: Tokens.font.body.builders.small.weight(Font.Medium).build()
++                text: FocusMode.active ? "Silenced notifications" : "Silence notifications"
++            }
++            StyledText {
++                visible: !FocusMode.active
++                Layout.minimumWidth: implicitWidth
++                text: root.selected.length + " selected"
++                color: Colours.palette.onSurfaceVariant
++            }
++        }
++
++        StyledRect {
++            Layout.fillWidth: true
++            implicitHeight: Math.max(1, Math.min(6, list.count)) * root.rowHeight + 12
++            radius: Tokens.rounding.large
++            color: Colours.palette.surfaceContainer
++
++            ListView {
++                id: list
++                anchors.fill: parent
++                anchors.margins: 6
++                clip: true
++                boundsBehavior: Flickable.StopAtBounds
++                model: {
++                    const query = search.text.trim().toLowerCase();
++                    return root.apps.filter(a => (!FocusMode.active || a.keys.some(k => FocusMode.muted.includes(k)))
++                        && a.keys.some(k => k.includes(query)));
++                }
++
++                delegate: Item {
++                    id: row
++                    required property var modelData
++                    readonly property bool chosen: root.selected.some(a => a.keys[0] === modelData.keys[0])
++                    width: list.width
++                    height: root.rowHeight
++
++                    StateLayer {
++                        radius: Tokens.rounding.full
++                        disabled: FocusMode.active
++                        onClicked: root.toggle(row.modelData)
++                    }
++
++                    RowLayout {
++                        anchors.fill: parent
++                        anchors.leftMargin: 12
++                        anchors.rightMargin: 12
++                        spacing: 14
++                        IconImage {
++                            visible: !!row.modelData.icon
++                            implicitSize: 24
++                            source: visible ? Quickshell.iconPath(row.modelData.icon, "application-x-executable") : ""
++                        }
++                        MaterialIcon {
++                            visible: !row.modelData.icon
++                            text: "notifications"
++                        }
++                        StyledText {
++                            Layout.fillWidth: true
++                            text: row.modelData.name
++                            elide: Text.ElideRight
++                        }
++                        MaterialIcon {
++                            visible: !FocusMode.active
++                            fontStyle: Tokens.font.icon.medium
++                            text: row.chosen ? "check_box" : "check_box_outline_blank"
++                            color: row.chosen ? Colours.palette.primary : Colours.palette.onSurfaceVariant
++                        }
++                    }
++                }
++            }
++
++            StyledText {
++                anchors.centerIn: parent
++                visible: list.count === 0
++                text: "No matches"
++            }
++        }
++
++        Flickable {
++            id: selection
++            visible: !FocusMode.active && search.text.length > 0 && root.selected.length > 0
++            Layout.fillWidth: true
++            implicitHeight: Math.min(chips.implicitHeight, 80)
++            contentWidth: width
++            contentHeight: chips.implicitHeight
++            clip: true
++            boundsBehavior: Flickable.StopAtBounds
++
++            Flow {
++                id: chips
++                width: selection.width
++                spacing: 8
++
++                Repeater {
++                    model: root.selected
++                    StyledRect {
++                        id: chip
++                        required property var modelData
++                        height: 36
++                        width: Math.min(chips.width, chipText.implicitWidth + 52)
++                        radius: Tokens.rounding.full
++                        color: Colours.palette.secondaryContainer
++                        StyledText {
++                            id: chipText
++                            anchors.left: parent.left
++                            anchors.leftMargin: 14
++                            anchors.verticalCenter: parent.verticalCenter
++                            width: Math.max(0, parent.width - 48)
++                            text: chip.modelData.name
++                            elide: Text.ElideRight
++                            color: Colours.palette.onSecondaryContainer
++                        }
++                        MaterialIcon {
++                            anchors.right: parent.right
++                            anchors.rightMargin: 10
++                            anchors.verticalCenter: parent.verticalCenter
++                            text: "close"
++                            color: Colours.palette.onSecondaryContainer
++                        }
++                        StateLayer { onClicked: root.toggle(chip.modelData) }
++                    }
++                }
++            }
++        }
++
++        StyledRect {
++            Layout.fillWidth: true
++            Layout.topMargin: 4
++            implicitHeight: Math.max(44, Math.ceil(bodyMetrics.height) + 20)
++            radius: Tokens.rounding.full
++            color: Colours.palette.primaryContainer
++            opacity: action.disabled ? 0.5 : 1
++            StyledText {
++                anchors.centerIn: parent
++                font: Tokens.font.body.builders.small.weight(Font.Medium).build()
++                color: Colours.palette.onPrimaryContainer
++                text: FocusMode.active ? "Stop focus" : "Start focus · " + root.duration + " min"
++            }
++            StateLayer {
++                id: action
++                disabled: !FocusMode.active && !root.selected.length
++                onClicked: {
++                    if (FocusMode.active)
++                        FocusMode.stop();
++                    else
++                        FocusMode.start(root.selected, root.duration);
++                    root.popouts.hasCurrent = false;
++                }
++            }
++        }
++    }
++}

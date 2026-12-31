@@ -22,6 +22,7 @@
     ./udev.nix
     ./udisks.nix
     ./virtualisation.nix
+    ./vpn-ipsec.nix
 
     ./containers
 

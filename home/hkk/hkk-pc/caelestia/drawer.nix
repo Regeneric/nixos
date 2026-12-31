@@ -24,6 +24,8 @@
         "vim"
         "org.kde.kwalletmanager"
         "com.saivert.pwvucontrol"
+        "blueman-adapters"
+        "blueman-manager"
 
         # "2299900"   # Felvidek - Steam App ID
         "steam://"    # All Steam games shortcuts

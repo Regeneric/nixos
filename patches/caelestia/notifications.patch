@@ -6,7 +6,29 @@
 +import Caelestia.Scheme
  import qs.components
  import qs.services
-@@ -162,6 +163,69 @@
+@@ -45,4 +46,21 @@
+         const top = ch.y;
+ 
++        if (id === "clock") {
++            const column = ch.item;
++            const clock = column.childAt(column.width / 2, mapToItem(column, 0, y).y);
++            if (clock?.objectName !== "taskbarClock") {
++                popouts.hasCurrent = false;
++                return;
++            }
++
++            if (!popouts.hasCurrent || popouts.currentName !== "calendar")
++                root.screenState.dashboardDate = new Date();
++
++            popouts.currentCenter = clock.mapToItem(root, 0, clock.height / 2).y;
++            popouts.currentName = "calendar";
++            popouts.hasCurrent = true;
++            return;
++        }
++
+         if (id === "peripherals") {
+             const items = (ch.item as PeripheralIcons).items;
+@@ -177,6 +195,52 @@
                  roleValue: "clock"
                  delegate: EntryWrapper {
 -                    Clock {
@@ -57,24 +79,7 @@
 +                        }
 +
 +                        Clock {
-+                            id: clockItem
 +                            objectName: "taskbarClock"
-+
-+                            StateLayer {
-+                                radius: Tokens.rounding.full
-+                                onClicked: {
-+                                    const panel = root.popouts;
-+                                    if (panel.hasCurrent && panel.currentName === "calendar") {
-+                                        panel.close();
-+                                        return;
-+                                    }
-+
-+                                    root.screenState.dashboardDate = new Date();
-+                                    panel.currentCenter = clockItem.mapToItem(root, 0, clockItem.height / 2).y;
-+                                    panel.currentName = "calendar";
-+                                    panel.hasCurrent = true;
-+                                }
-+                            }
 +                        }
                      }
                  }

@@ -73,7 +73,11 @@ let
       ) (lib.splitString " + " key));
     } // (labels.${key} or (describe expr));
 
-  rows = map row (hypr.settings.bind or []);
+  # Per-device overrides use the same shortcut as the default binding.
+  rows = map row (lib.filter (b:
+    let opts = lib.attrByPath [ "device" "inclusive" ] false (lib.last b._args);
+    in !opts
+  ) (hypr.settings.bind or []));
 in
 {
   options.hkk.hyprland.shortcutLabels = lib.mkOption {

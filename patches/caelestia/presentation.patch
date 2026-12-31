@@ -2,8 +2,8 @@
 +++ b/services/Notifs.qml
 @@ -17,2 +17,18 @@
  
-+    property alias presenting: presentation.active
-+
++    property alias manualPresentation: presentation.active
++    readonly property bool presenting: manualPresentation || @autoPresentation@
 +    PersistentProperties {
 +        id: presentation
 +        reloadableId: "presentation"
@@ -15,7 +15,7 @@
 +    CustomShortcut {
 +        name: "togglePresentation"
 +        description: "Toggle presentation mode"
-+        onPressed: root.presenting = !root.presenting
++        onPressed: root.manualPresentation = !root.manualPresentation
 +    }
 +
      readonly property alias store: store
@@ -125,9 +125,9 @@
 +                DelegateChoice {
 +                    roleValue: "presentation"
 +                    delegate: Toggle {
-+                        icon: "present_to_all"
++                        icon: Notifs.presenting && !Notifs.manualPresentation ? "screen_share" : "present_to_all"
 +                        checked: Notifs.presenting
-+                        onClicked: Notifs.presenting = !Notifs.presenting
++                        onClicked: Notifs.manualPresentation = !Notifs.manualPresentation
 +                    }
 +                }
                  DelegateChoice {

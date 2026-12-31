@@ -1,0 +1,537 @@
+--- a/modules/bar/popouts/Network.qml
++++ b/modules/bar/popouts/Network.qml
+@@ -3,6 +3,7 @@
+ import QtQuick
+ import QtQuick.Layouts
+ import Quickshell
++import Quickshell.Io
+ import Caelestia.Config
+ import Caelestia.I18n
+ import Caelestia.Scheme
+@@ -11,18 +12,73 @@
+ import qs.services
+ import qs.utils
+ 
+-ColumnLayout {
++NetworkFrame {
+     id: root
+ 
+     required property PopoutState popouts
+ 
+     property string connectingToSsid: ""
+-    property string view: "wireless" // "wireless" or "ethernet"
++    property string view: "wireless" // wireless, ethernet or vpn
+     property var passwordNetwork: null
+     property bool showPasswordDialog: false
+ 
+-    spacing: Tokens.spacing.small
+-    width: Tokens.sizes.bar.networkWidth
++    onViewChanged: resetScroll()
++
++    property bool manualTab: false
++
++    Process {
++        running: !root.manualTab && !!Nmcli.activeEthernet && !!Nmcli.active
++        command: ["@helper@", "primary"]
++        stdout: StdioCollector {
++            onStreamFinished: {
++                const tabName = text.trim();
++                if (!root.manualTab && ["wireless", "ethernet"].includes(tabName))
++                    root.view = tabName;
++            }
++        }
++    }
++
++    tabBar: StyledRect {
++        radius: Tokens.rounding.full
++        color: Colours.palette.surfaceContainer
++
++        RowLayout {
++            anchors.fill: parent
++            anchors.margins: 4
++            spacing: 0
++
++            Repeater {
++                model: ["Wi-Fi", "Ethernet", "VPN"]
++
++                StyledRect {
++                    id: tab
++                    required property int index
++                    required property string modelData
++                    readonly property string targetTab: ["wireless", "ethernet", "vpn"][index]
++                    readonly property bool selected: root.view === targetTab
++                    Layout.fillWidth: true
++                    Layout.preferredWidth: 1
++                    Layout.fillHeight: true
++                    radius: Tokens.rounding.full
++                    color: selected ? Colours.palette.primary : "transparent"
++
++                    StateLayer {
++                        onClicked: {
++                            root.manualTab = true;
++                            root.view = tab.targetTab;
++                        }
++                    }
++
++                    StyledText {
++                        anchors.centerIn: parent
++                        text: tab.modelData
++                        font: Tokens.font.body.small
++                        color: tab.selected ? Colours.palette.onPrimary : Colours.palette.onSurfaceVariant
++                    }
++                }
++            }
++        }
++    }
+ 
+     // Wireless section
+     StyledText {
+@@ -342,6 +398,113 @@
+         }
+     }
+ 
++    ColumnLayout {
++        visible: root.view === "vpn"
++        Layout.fillWidth: true
++        spacing: Tokens.spacing.small
++
++        Timer {
++            interval: 5000
++            repeat: true
++            triggeredOnStart: true
++            running: root.view === "vpn" && root.popouts.hasCurrent && root.popouts.currentName === "network"
++            onTriggered: TunnelList.refresh()
++        }
++
++        StyledText {
++            Layout.topMargin: Tokens.padding.medium
++            text: "VPN"
++            font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
++        }
++
++        StyledText {
++            text: TunnelList.loaded
++                ? Tr.trN("%n tunnel available", "%n tunnels available", TunnelList.items.length)
++                : "Checking tunnels…"
++            color: Colours.palette.onSurfaceVariant
++            font: Tokens.font.body.small
++        }
++
++        Repeater {
++            model: TunnelList.rows
++            delegate: RowLayout {
++                id: row
++                required property var modelData
++                readonly property bool heading: !!modelData.heading
++                readonly property bool up: modelData.state === "connected"
++                readonly property bool busy: TunnelList.pending === modelData.backend + ":" + modelData.key
++                    || ["connecting", "disconnecting"].includes(modelData.state)
++                Layout.fillWidth: true
++                Layout.minimumHeight: 36
++                spacing: Tokens.spacing.small
++
++                StyledText {
++                    visible: row.heading
++                    text: row.modelData.heading ?? ""
++                    font: Tokens.font.body.small
++                    color: Colours.palette.onSurfaceVariant
++                }
++
++                Rectangle {
++                    visible: row.heading
++                    Layout.fillWidth: true
++                    implicitHeight: 1
++                    color: Qt.alpha(Colours.palette.onSurfaceVariant, 0.22)
++                }
++
++                MaterialIcon {
++                    visible: !row.heading
++                    text: row.modelData.state === "degraded" ? "warning" : "vpn_key"
++                    color: row.up ? Colours.palette.primary : Colours.palette.onSurfaceVariant
++                }
++
++                StyledText {
++                    visible: !row.heading
++                    Layout.fillWidth: true
++                    text: row.modelData.label ?? ""
++                    textFormat: Text.PlainText
++                    elide: Text.ElideRight
++                    font: Tokens.font.body.medium
++                    color: row.up ? Colours.palette.primary : Colours.palette.onSurface
++                }
++
++                StyledRect {
++                    visible: !row.heading
++                    implicitWidth: 28
++                    implicitHeight: 28
++                    radius: Tokens.rounding.full
++                    color: row.up ? Colours.palette.primary : "transparent"
++
++                    MaterialIcon {
++                        anchors.centerIn: parent
++                        visible: !row.busy
++                        text: row.up || row.modelData.state === "degraded" ? "link_off" : "link"
++                        color: row.up ? Colours.palette.onPrimary : Colours.palette.onSurface
++                    }
++
++                    CircularIndicator {
++                        anchors.fill: parent
++                        running: row.busy
++                    }
++
++                    StateLayer {
++                        disabled: row.busy || TunnelList.pending !== ""
++                        onClicked: TunnelList.toggle(row.modelData)
++                    }
++                }
++            }
++        }
++
++        StyledText {
++            Layout.fillWidth: true
++            visible: text.length > 0
++            text: [TunnelList.problem, TunnelList.actionError].filter(Boolean).join("\n")
++            wrapMode: Text.Wrap
++            color: Colours.palette.error
++            font: Tokens.font.body.small
++        }
++    }
++
+     Connections {
+         function onActiveChanged(): void {
+             if (Nmcli.active && root.connectingToSsid === Nmcli.active.ssid) {
+--- /dev/null
++++ b/services/TunnelList.qml
+@@ -0,0 +1,72 @@
++pragma Singleton
++
++import QtQuick
++import Quickshell
++import Quickshell.Io
++
++Singleton {
++    id: root
++
++    property var items: []
++    property string problem: ""
++    property string actionError: ""
++    property string pending: ""
++    property bool loaded: false
++    readonly property string binDir: "/run/current-system/sw/bin/"
++
++    readonly property var rows: {
++        const result = [];
++        for (const kind of ["IPsec", "WireGuard", "OpenVPN", "VPN"]) {
++            const group = root.items.filter(item => item.kind === kind);
++            if (group.length)
++                result.push({ heading: kind }, ...group);
++        }
++        return result;
++    }
++
++    function refresh(): void {
++        if (!status.running && !action.running)
++            status.running = true;
++    }
++
++    function toggle(t): void {
++        if (pending || !items.some(item => item.backend === t.backend && item.key === t.key && item.state === t.state))
++            return;
++        const up = t.state === "disconnected";
++        actionError = "";
++        pending = t.backend + ":" + t.key;
++        action.command = t.backend === "ipsec"
++            ? ["/run/wrappers/bin/pkexec", "--disable-internal-agent",
++               binDir + "hkk-ipsec-" + (up ? "connect" : "disconnect"), t.key]
++            : [binDir + "nmcli", "--wait", "45", "connection", up ? "up" : "down", "uuid", t.key];
++        action.running = true;
++    }
++
++    Process {
++        id: status
++        command: ["@helper@"]
++        stdout: StdioCollector {
++            onStreamFinished: {
++                try {
++                    const data = JSON.parse(text);
++                    if (JSON.stringify(root.items) !== JSON.stringify(data.items))
++                        root.items = data.items;
++                    root.problem = data.errors.length ? "Unavailable: " + data.errors.join(", ") : "";
++                } catch (e) {
++                    root.items = [];
++                    root.problem = "VPN status unavailable";
++                }
++                root.loaded = true;
++            }
++        }
++    }
++
++    Process {
++        id: action
++        onExited: (code, exitStatus) => {
++            root.pending = "";
++            root.actionError = code === 0 && exitStatus === 0 ? "" : "VPN action failed or cancelled";
++            Qt.callLater(root.refresh);
++        }
++    }
++}
+--- /dev/null
++++ b/modules/bar/popouts/NetworkFrame.qml
+@@ -0,0 +1,43 @@
++import QtQuick
++import QtQuick.Layouts
++import Caelestia.Config
++
++Item {
++    id: frame
++
++    default property alias entries: body.data
++    property alias tabBar: header.sourceComponent
++
++    implicitWidth: Tokens.sizes.bar.networkWidth
++    implicitHeight: Math.min(512, Math.floor(Screen.height * 0.75))
++
++    function resetScroll(): void {
++        viewport.cancelFlick();
++        viewport.contentY = 0;
++    }
++
++    Loader {
++        id: header
++        width: parent.width
++        height: 42
++    }
++
++    Flickable {
++        id: viewport
++        anchors.top: header.bottom
++        anchors.topMargin: Tokens.spacing.small
++        anchors.bottom: parent.bottom
++        width: parent.width
++        clip: true
++        contentWidth: width
++        contentHeight: body.implicitHeight
++        boundsBehavior: Flickable.StopAtBounds
++        flickableDirection: Flickable.VerticalFlick
++
++        ColumnLayout {
++            id: body
++            width: viewport.width
++            spacing: Tokens.spacing.small
++        }
++    }
++}
+--- a/modules/dashboard/Content.qml
++++ b/modules/dashboard/Content.qml
+@@ -177,7 +177,9 @@
+             Component {
+                 id: performanceComponent
+ 
+-                Performance {}
++                Performance {
++                    monitoring: root.screenState.dashboard && root.dashboardTabs[view.currentIndex]?.component === performanceComponent
++                }
+             }
+ 
+             Component {
+--- a/modules/dashboard/Performance.qml
++++ b/modules/dashboard/Performance.qml
+@@ -10,6 +10,7 @@
+ 
+ Item {
+     id: root
++    required property bool monitoring
+ 
+     implicitWidth: placeholder.active ? Tokens.sizes.dashboard.perfPlaceholderWidth : content.implicitWidth
+     implicitHeight: placeholder.active ? placeholder.implicitHeight + Tokens.padding.extraLarge * 2 : content.implicitHeight
+@@ -120,7 +121,7 @@
+                     id: networkCard
+ 
+                     active: Config.dashboard.performance.showNetwork
+-                    sourceComponent: NetworkCard {}
++                    sourceComponent: NetworkCard { monitoring: root.monitoring }
+                 }
+ 
+                 WrappedLoader {
+--- a/modules/dashboard/performance/NetworkCard.qml
++++ b/modules/dashboard/performance/NetworkCard.qml
+@@ -1,5 +1,6 @@
+ import QtQuick
+ import QtQuick.Layouts
++import Quickshell.Io
+ import Caelestia.Components
+ import Caelestia.Config
+ import Caelestia.I18n
+@@ -9,12 +10,50 @@
+ 
+ StyledRect {
+     id: root
++    required property bool monitoring
+ 
+     color: Colours.tPalette.surfaceContainer
+     radius: Tokens.rounding.extraLarge
+ 
+     implicitWidth: Tokens.sizes.dashboard.perfNetworkCardWidth
+     implicitHeight: Tokens.sizes.dashboard.perfNetworkCardHeight
++
++    property string gateway: ""
++    property var samples: []
++    readonly property real latency: samples.length ? samples[samples.length - 1] ?? -1 : -1
++    readonly property int loss: samples.length ? Math.round(100 * samples.filter(ms => ms === null).length / samples.length) : 0
++
++    Timer {
++        interval: 2000
++        repeat: true
++        triggeredOnStart: true
++        running: root.visible && root.monitoring
++        onTriggered: {
++            if (!probe.running)
++                probe.running = true;
++        }
++    }
++
++    Process {
++        id: probe
++        command: ["@helper@", "probe"]
++        stdout: StdioCollector {
++            onStreamFinished: {
++                let result = null;
++                try {
++                    result = JSON.parse(text);
++                } catch (e) {
++                    result = null;
++                }
++                if (!result || root.gateway !== result.target) {
++                    root.gateway = result?.target ?? "";
++                    root.samples = [];
++                }
++                if (result)
++                    root.samples = root.samples.slice(-19).concat([result.ms]);
++            }
++        }
++    }
+ 
+     ServiceRef {
+         service: NetworkUsage
+@@ -157,6 +196,32 @@
+             }
+         }
+ 
++        RowLayout {
++            Layout.fillWidth: true
++            spacing: Tokens.spacing.small
++
++            MaterialIcon {
++                text: "router"
++                color: Colours.palette.onSurfaceVariant
++                fontStyle: Tokens.font.icon.medium
++            }
++
++            StyledText {
++                Layout.fillWidth: true
++                text: "Gateway"
++                elide: Text.ElideRight
++                font: Tokens.font.body.small
++                color: Colours.palette.onSurfaceVariant
++            }
++
++            StyledText {
++                text: !root.samples.length ? "N/A"
++                    : (root.latency < 0 ? "-" : root.latency.toFixed(1)) + " ms · " + root.loss + "% loss"
++                font: Tokens.font.body.small
++                color: root.loss > 0 ? Colours.palette.error : Colours.palette.onSurface
++            }
++        }
++
+         // Session totals
+         RowLayout {
+             Layout.fillWidth: true
+--- a/modules/nexus/pages/NetworkPage.qml
++++ b/modules/nexus/pages/NetworkPage.qml
+@@ -112,6 +112,86 @@
+             text: Tr.tr("Add network")
+             disabled: !Nmcli.wifiEnabled
+             onClicked: root.nState.openSubPage(2) // Add network sub-page
++        }
++
++        // Host profiles use the same backend as the network popout.
++        ColumnLayout {
++            Layout.fillWidth: true
++            Layout.topMargin: Tokens.spacing.large
++            spacing: Tokens.spacing.extraSmall / 2
++
++            Timer {
++                running: root.visible
++                interval: 5000
++                repeat: true
++                triggeredOnStart: true
++                onTriggered: TunnelList.refresh()
++            }
++
++            StyledText {
++                text: "VPN · System"
++                font: Tokens.font.body.medium
++                Layout.bottomMargin: Tokens.spacing.small
++            }
++
++            StyledText {
++                visible: !TunnelList.loaded || (!TunnelList.items.length && !TunnelList.problem)
++                text: TunnelList.loaded ? "No system tunnels configured" : "Checking tunnels…"
++                color: Colours.palette.onSurfaceVariant
++            }
++
++            Repeater {
++                model: TunnelList.rows
++
++                ColumnLayout {
++                    id: tunnel
++                    required property var modelData
++                    readonly property bool heading: !!modelData.heading
++                    readonly property bool up: modelData.state === "connected" || modelData.state === "degraded"
++                    readonly property bool busy: TunnelList.pending === modelData.backend + ":" + modelData.key
++                    Layout.fillWidth: true
++                    spacing: 0
++
++                    RowLayout {
++                        visible: tunnel.heading
++                        Layout.fillWidth: true
++                        Layout.topMargin: Tokens.spacing.small
++                        Layout.bottomMargin: Tokens.spacing.small
++                        spacing: Tokens.spacing.medium
++
++                        StyledText {
++                            text: tunnel.modelData.heading ?? ""
++                            font: Tokens.font.body.small
++                            color: Colours.palette.onSurfaceVariant
++                        }
++                        Rectangle {
++                            Layout.fillWidth: true
++                            implicitHeight: 1
++                            color: Qt.alpha(Colours.palette.onSurfaceVariant, 0.22)
++                        }
++                    }
++
++                    RowButton {
++                        visible: !tunnel.heading
++                        first: true
++                        last: true
++                        icon: tunnel.up ? "vpn_key" : "vpn_key_off"
++                        text: tunnel.modelData.label ?? ""
++                        subtext: tunnel.busy ? "Working…" : (tunnel.modelData.state ?? "")
++                        trailingIcon: tunnel.up ? "link_off" : "link"
++                        disabled: TunnelList.pending !== "" || ["connecting", "disconnecting"].includes(tunnel.modelData.state)
++                        onClicked: TunnelList.toggle(tunnel.modelData)
++                    }
++                }
++            }
++
++            StyledText {
++                Layout.fillWidth: true
++                visible: text.length > 0
++                text: [TunnelList.problem, TunnelList.actionError].filter(Boolean).join("\n")
++                wrapMode: Text.Wrap
++                color: Colours.palette.error
++            }
+         }
+ 
+         // ---- VPN -------------------------------------------------------------

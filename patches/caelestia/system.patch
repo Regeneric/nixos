@@ -1,0 +1,447 @@
+--- a/modules/dashboard/Content.qml
++++ b/modules/dashboard/Content.qml
+@@ -41,4 +41,10 @@
+                 text: Tr.tr("Weather"),
+                 enabled: Config.dashboard.showWeather
++            },
++            {
++                component: systemComponent,
++                iconName: "dns",
++                text: "System",
++                enabled: true
+             }
+         ];
+@@ -184,4 +190,12 @@
+ 
+             Component {
++                id: systemComponent
++
++                SystemPage {
++                    monitoring: root.screenState.dashboard && root.dashboardTabs[view.currentIndex]?.component === systemComponent
++                }
++            }
++
++            Component {
+                 id: weatherComponent
+ 
+--- /dev/null
++++ b/modules/dashboard/SystemPage.qml
+@@ -0,0 +1,418 @@
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++import Quickshell.Io
++import Caelestia.Config
++import Caelestia.Scheme
++import qs.components
++import qs.components.controls
++import qs.services
++
++Item {
++    id: root
++
++    required property bool monitoring
++    readonly property bool hiddenForPresentation: @presenting@
++    readonly property bool live: monitoring && !hiddenForPresentation
++    property var info: ({})
++    property int page: 0
++    property string output
++    property string comparison
++    property var changes: []
++
++    implicitWidth: 768
++    implicitHeight: page === 0 ? Math.max(424, 332 + health.implicitHeight) : 424
++
++    function readDetails(args): void {
++        if (!live || detail.running)
++            return;
++        changes = [];
++        output = "Loading…";
++        report.contentY = 0;
++        detail.command = ["@helper@", ...args];
++        detail.running = true;
++    }
++
++    onLiveChanged: {
++        if (!live) {
++            page = 0;
++            output = "";
++            comparison = "";
++            changes = [];
++            detail.running = false;
++        }
++    }
++
++    Timer {
++        interval: 30000
++        triggeredOnStart: true
++        running: root.live && root.page === 0
++        repeat: true
++        onTriggered: if (!summary.running) summary.running = true
++    }
++
++    Process {
++        id: summary
++        command: ["@helper@", "overview"]
++        stdout: StdioCollector {
++            onStreamFinished: {
++                try {
++                    root.info = JSON.parse(text);
++                } catch (e) {
++                    root.info = { failed: [{ kind: "System", name: "Status unavailable", unavailable: true }] };
++                }
++            }
++        }
++    }
++
++    Process {
++        id: detail
++        stdout: StdioCollector {
++            onStreamFinished: {
++                if (!root.live)
++                    return;
++                const result = text.trim();
++                if (root.page === 1 && result.startsWith("[")) {
++                    try {
++                        root.changes = JSON.parse(result);
++                        root.output = root.changes.length ? "" : "No package changes.";
++                        return;
++                    } catch (e) {
++                        root.output = "Unable to read the comparison.";
++                        return;
++                    }
++                }
++                root.output = result || "No output";
++            }
++        }
++    }
++
++    StyledText {
++        anchors.centerIn: parent
++        visible: root.hiddenForPresentation
++        text: "System details hidden during presentation"
++    }
++
++    ColumnLayout {
++        anchors.fill: parent
++        spacing: Tokens.spacing.large
++        visible: !root.hiddenForPresentation
++
++        RowLayout {
++            spacing: Tokens.spacing.medium
++            StyledText {
++                Layout.fillWidth: true
++                font: Tokens.font.title.large
++                text: "NixOS  ·  " + (root.info.host ?? "…")
++                elide: Text.ElideRight
++            }
++            Repeater {
++                model: ["Overview", "Generations", "View logs"]
++                TextButton {
++                    required property int index
++                    required property string modelData
++                    text: modelData
++                    isToggle: true
++                    checked: root.page === index
++                    disabled: detail.running
++                    horizontalPadding: 16
++                    verticalPadding: 10
++                    onClicked: {
++                        root.page = index;
++                        root.comparison = "";
++                        root.changes = [];
++                        report.contentY = 0;
++                        root.output = "Select a generation to compare with the current system.";
++                        if (index === 2)
++                            root.readDetails(["logs"]);
++                    }
++                }
++            }
++        }
++
++        RowLayout {
++            visible: root.page === 0
++            Layout.fillHeight: true
++            spacing: Tokens.spacing.large
++
++            Card {
++                heading: "System"
++                entries: [
++                    ["Generation", root.info.generation],
++                    ["Booted generation", root.info.booted],
++                    ["Generation created", root.info.created],
++                    ["Running kernel", root.info.kernel],
++                    ["Kernel update pending", root.info.pending === undefined ? "-" : root.info.pending ? "Yes" : "No"]
++                ]
++            }
++            Card {
++                heading: "Storage"
++                entries: [
++                    ["Nix Store (NAR)", root.info.store],
++                    ["Root snapshots", root.info.root],
++                    ["Home snapshots", root.info.home],
++                    ["Container snapshots", root.info.containers]
++                ]
++            }
++        }
++
++        StyledRect {
++            id: health
++            readonly property var issues: root.info.failed ?? []
++            readonly property bool unavailable: issues.some(issue => issue.unavailable)
++
++            visible: root.page === 0
++            Layout.fillWidth: true
++            Layout.minimumHeight: implicitHeight
++            implicitHeight: 40 + layout.implicitHeight
++            radius: Tokens.rounding.large
++            color: Colours.tPalette.surfaceContainer
++
++            ColumnLayout {
++                id: layout
++                anchors.left: parent.left
++                anchors.right: parent.right
++                anchors.margins: 20
++                y: 20
++                spacing: 16
++                StyledText {
++                    text: !root.info.failed ? "Checking services…" : health.unavailable ? "Check service status"
++                        : health.issues.length ? "Failed services · " + health.issues.length : "No failed services"
++                    font: Tokens.font.title.medium
++                    color: Colours.palette.primary
++                }
++
++                Flickable {
++                    id: failures
++                    visible: health.issues.length > 0
++                    Layout.fillWidth: true
++                    Layout.preferredHeight: Math.min(114, list.implicitHeight)
++                    contentWidth: width
++                    contentHeight: list.implicitHeight
++                    clip: true
++                    boundsBehavior: Flickable.StopAtBounds
++
++                    Column {
++                        id: list
++                        width: failures.width - 12
++                        spacing: 16
++                        Repeater {
++                            model: health.issues
++                            delegate: RowLayout {
++                                id: entry
++                                required property var modelData
++                                width: list.width
++                                spacing: 12
++                                MaterialIcon {
++                                    text: entry.modelData.kind === "System" ? "dns" : entry.modelData.kind === "Container" ? "deployed_code" : "person"
++                                    color: Colours.palette.onSurfaceVariant
++                                    fontStyle: Tokens.font.icon.medium
++                                }
++                                StyledText {
++                                    Layout.preferredWidth: 140
++                                    text: entry.modelData.kind
++                                    color: Colours.palette.onSurfaceVariant
++                                }
++                                StyledText {
++                                    Layout.fillWidth: true
++                                    wrapMode: Text.Wrap
++                                    text: entry.modelData.name
++                                }
++                            }
++                        }
++                    }
++                }
++            }
++
++            StyledScrollBar {
++                anchors.right: parent.right
++                anchors.rightMargin: 10
++                anchors.bottom: parent.bottom
++                anchors.bottomMargin: 20
++                height: failures.height
++                flickable: failures
++                visible: failures.contentHeight > failures.height
++            }
++        }
++
++        RowLayout {
++            visible: root.page !== 0
++            Layout.fillHeight: true
++            spacing: Tokens.spacing.large
++
++            ListView {
++                id: versions
++                visible: root.page === 1
++                Layout.preferredWidth: 246
++                Layout.fillHeight: true
++                spacing: 11
++                clip: true
++                model: root.info.generations ?? []
++                delegate: TextButton {
++                    required property var modelData
++                    width: versions.width
++                    verticalPadding: 12
++                    text: "#" + modelData.number + "   " + modelData.date
++                    checked: root.comparison === String(modelData.number)
++                    isToggle: true
++                    disabled: detail.running
++                    onClicked: {
++                        root.comparison = String(modelData.number);
++                        root.readDetails(["diff", root.comparison]);
++                    }
++                }
++            }
++
++            StyledRect {
++                Layout.fillWidth: true
++                Layout.fillHeight: true
++                color: Colours.tPalette.surfaceContainer
++                radius: Tokens.rounding.large
++                ColumnLayout {
++                    anchors.fill: parent
++                    anchors.margins: 18
++                    spacing: 12
++                    StyledText {
++                        font: Tokens.font.title.medium
++                        color: Colours.palette.primary
++                        text: root.page === 2 ? "This boot · warnings and errors"
++                            : root.comparison ? "#" + root.comparison + " → current system" : "Package changes"
++                    }
++                    ChangeRow {
++                        visible: root.changes.length > 0
++                        Layout.fillWidth: true
++                        Layout.rightMargin: 8
++                    }
++                    Rectangle {
++                        visible: root.changes.length > 0
++                        Layout.fillWidth: true
++                        implicitHeight: 1
++                        color: Colours.palette.outlineVariant
++                    }
++                    Item {
++                        visible: root.changes.length > 0
++                        Layout.fillWidth: true
++                        Layout.fillHeight: true
++
++                        ListView {
++                            id: rows
++                            anchors.fill: parent
++                            clip: true
++                            spacing: 12
++                            model: root.changes
++                            onModelChanged: positionViewAtBeginning()
++                            delegate: ChangeRow {
++                                required property var modelData
++                                width: rows.width - 8
++                                row: modelData
++                            }
++                        }
++                        StyledScrollBar {
++                            anchors.right: parent.right
++                            anchors.rightMargin: -10
++                            anchors.top: parent.top
++                            anchors.bottom: parent.bottom
++                            flickable: rows
++                            visible: rows.contentHeight > rows.height
++                        }
++                    }
++                    Flickable {
++                        id: report
++                        visible: !root.changes.length
++                        Layout.fillWidth: true
++                        Layout.fillHeight: true
++                        contentWidth: width
++                        contentHeight: body.implicitHeight
++                        clip: true
++                        StyledText {
++                            id: body
++                            width: report.width
++                            textFormat: Text.PlainText
++                            wrapMode: Text.Wrap
++                            text: root.output
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    component ChangeRow: RowLayout {
++        id: entry
++        property var row: null
++        spacing: 12
++
++        ColumnLayout {
++            Layout.fillWidth: true
++            spacing: 4
++            StyledText {
++                Layout.fillWidth: true
++                text: entry.row ? entry.row.name : "Component"
++                color: entry.row ? Colours.palette.onSurface : Colours.palette.onSurfaceVariant
++                wrapMode: Text.Wrap
++            }
++            StyledText {
++                Layout.fillWidth: true
++                visible: text.length > 0
++                text: entry.row?.version ?? ""
++                color: Colours.palette.onSurfaceVariant
++                font: Tokens.font.label.medium
++                wrapMode: Text.Wrap
++            }
++        }
++        StyledText {
++            Layout.preferredWidth: 78
++            text: entry.row ? entry.row.change : "Change"
++            color: Colours.palette.onSurfaceVariant
++        }
++        StyledText {
++            Layout.preferredWidth: 106
++            horizontalAlignment: Text.AlignRight
++            wrapMode: Text.Wrap
++            text: entry.row ? entry.row.size || "–" : "Size change"
++            color: !entry.row ? Colours.palette.onSurfaceVariant
++                : entry.row.size ? Colours.palette.onSurface : Colours.palette.outline
++        }
++    }
++
++    component Card: StyledRect {
++        id: card
++        required property string heading
++        required property var entries
++        Layout.fillWidth: true
++        Layout.preferredWidth: 340
++        Layout.fillHeight: true
++        color: Colours.tPalette.surfaceContainer
++        radius: Tokens.rounding.large
++
++        ColumnLayout {
++            anchors.fill: parent
++            anchors.margins: 20
++            spacing: 16
++            StyledText {
++                text: card.heading
++                font: Tokens.font.title.medium
++                color: Colours.palette.primary
++            }
++            Repeater {
++                model: card.entries
++                RowLayout {
++                    id: field
++                    required property var modelData
++                    Layout.fillWidth: true
++                    StyledText {
++                        Layout.fillWidth: true
++                        elide: Text.ElideRight
++                        text: field.modelData[0]
++                        color: Colours.palette.onSurfaceVariant
++                    }
++                    StyledText {
++                        text: String(field.modelData[1] ?? "-")
++                    }
++                }
++            }
++            Item { Layout.fillHeight: true }
++        }
++    }
++}
