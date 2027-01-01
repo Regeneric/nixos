@@ -8,11 +8,19 @@ let
   settings = option (types.attrsOf (types.nullOr
     (types.oneOf [ types.str types.bool types.int types.float ]))) {};
 
-  game = {
+  game = { config, ... }: {
     options = {
       appId         = mkOption { type = types.ints.positive; };
       name          = mkOption { type = types.nonEmptyStr; };
-      proton        = option (types.nullOr types.str) null;
+      nativeRuntime = option types.nonEmptyStr "steamlinuxruntime";
+
+      proton = mkOption {
+        type    = types.nullOr types.nonEmptyStr;
+        default = null;
+        apply   = value:
+          if value == "native" then config.nativeRuntime else value;
+      };
+
       launchOptions = option types.str "%command%";
       arguments     = option (types.listOf types.str) [];
       environment   = option (types.attrsOf types.str) {};

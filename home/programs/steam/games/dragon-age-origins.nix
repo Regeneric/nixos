@@ -2,8 +2,9 @@
 
 {
   imports = [
-    ../mangohud.nix
     ../gamescope.nix
+    # ../environment.nix
+    ../mangohud.nix
   ];
 
   appId  = 47810;
@@ -15,12 +16,7 @@
     bash -c 'shopt -s nocasematch; exec "''${@/DAOriginsLauncher.exe/bin_ship\/DAOrigins.exe}"' -- %command%
   '';
 
-  arguments   = lib.mkDefault [];
-  environment = lib.mkDefault {
-    # PROTON_LOG = "1";
-    # DXVK_LOG_LEVEL = "warn";
-  };
-
+  arguments     = lib.mkDefault [];
   feralGameMode = lib.mkDefault true;
 
   hyprland = {

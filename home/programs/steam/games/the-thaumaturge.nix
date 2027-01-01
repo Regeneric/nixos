@@ -2,23 +2,16 @@
 
 {
   imports = [
-    ../mangohud.nix
     ../gamescope.nix
+    # ../environment.nix
+    ../mangohud.nix
   ];
 
   appId  = 1684350;
   name   = lib.mkDefault "The Thaumaturge";
   proton = lib.mkDefault "GE-Proton";
 
-  # Skip launcher
-  launchOptions = lib.mkDefault "";
-
-  arguments   = lib.mkDefault [];
-  environment = lib.mkDefault {
-    # PROTON_LOG = "1";
-    # DXVK_LOG_LEVEL = "warn";
-  };
-
+  arguments     = lib.mkDefault [];
   feralGameMode = lib.mkDefault true;
 
   hyprland = {
