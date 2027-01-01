@@ -123,3 +123,18 @@
 +        onTriggered: check.running = true
 +    }
 +}
+--- a/daemons/Shortcuts.qml
++++ b/daemons/Shortcuts.qml
+@@ -20,6 +20,12 @@
+     property bool launcherInterrupted
+     readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(Hypr.focusedMonitor)
+ 
++    CustomShortcut {
++        name: "togglePrivateClipboard"
++        description: "Toggle private clipboard"
++        onPressed: PrivateClipboard.toggle()
++    }
++
+     // qmllint disable unresolved-type
+     CustomShortcut {
+         // qmllint enable unresolved-type

@@ -29,7 +29,19 @@
 +import QtQuick.Controls as QQ
  import Quickshell
  import Quickshell.Widgets
-@@ -53,18 +54,78 @@
+@@ -24,4 +25,5 @@
+     WrapperMouseArea {
+         Layout.fillWidth: true
++        enabled: list.count > 0
+ 
+         cursorShape: Qt.PointingHandCursor
+@@ -45,4 +47,5 @@
+ 
+             IconButton {
++                visible: list.count > 0
+                 icon: root.props.recordingListExpanded ? "unfold_less" : "unfold_more"
+                 type: IconButton.Text
+@@ -53,18 +56,78 @@
      }
  
 +    function dismiss(): void {
@@ -114,7 +126,7 @@
 +        }
  
          StyledScrollBar.vertical: StyledScrollBar {
-@@ -72,72 +133,68 @@
+@@ -72,72 +135,68 @@
          }
  
 -        delegate: RowLayout {

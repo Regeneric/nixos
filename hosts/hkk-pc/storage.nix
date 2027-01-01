@@ -62,6 +62,7 @@ in
       "discard=async"
       "x-systemd.automount"
       "nofail"
+      "x-systemd.device-timeout=30s"
     ];
 
     subvolumes = {
@@ -159,6 +160,7 @@ in
       "nosuid"
       "noexec"
       "nofail"
+      "x-systemd.device-timeout=30s"
     ];
 
     subvolumes = {

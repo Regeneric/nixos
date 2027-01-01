@@ -1,5 +1,6 @@
 """Coordinate explicit launches and automatic Steam detection in one user service."""
 import asyncio
+import json
 import os
 import re
 import signal
@@ -36,48 +37,116 @@ def launch(command):
         raise SystemExit(127 if isinstance(error, FileNotFoundError) else 126)
 
 
+def profile(app):
+    default = {"gameMode": True}
+    if app is None:
+        return default
+    root = Path(os.getenv("XDG_CONFIG_HOME", Path.home() / ".config"))
+    try:
+        games = json.loads((root / "hkk-steam/profiles.json").read_text())
+        return next((g["caelestia"] for g in games if g["appId"] == app), default)
+    except FileNotFoundError:
+        return default
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"Steam profiles: {error}", file=sys.stderr)
+        return default
+
+
 class Controller:
     def __init__(self, cli, delay):
         self.cli = cli
         self.delay = delay
         self.loop = asyncio.get_running_loop()
         self.processes = {}
-        self.timer = None
-        self.owned = False
-        self.enabled = False
+        self.apps = {}
+        self.timers = {}
+        self.saved = {}
+        self.retry = None
 
-    def ipc(self, action):
-        try:
-            return subprocess.check_output(
-                [self.cli, "shell", "ipc", "gameMode", action], text=True, timeout=2
-            ).strip()
-        except (OSError, subprocess.SubprocessError) as error:
-            print(f"Caelestia IPC: {error}", file=sys.stderr)
-            return None
+    def ipc(self, target, action):
+        return subprocess.check_output(
+            [self.cli, "shell", "ipc", target, action], text=True, timeout=2
+        ).strip()
+
+    def replay(self, action):
+        return json.loads(subprocess.check_output(
+            ["hkk-replay", action], text=True, timeout=12
+        ))
+
+    def apply(self, name, wanted):
+        saved = self.saved.get(name)
+        if wanted is None and saved is None:
+            return
+        if saved and wanted == saved[1]:
+            return
+
+        if name == "replay":
+            state = self.replay("status")
+            current = state["enabled"]
+        else:
+            target, query = ("gameMode", "isEnabled") if name == "gameMode" else ("notifs", "isDndEnabled")
+            current = {"true": True, "false": False}[self.ipc(target, query)]
+
+        if saved and current != saved[1]:
+            del self.saved[name]
+            if wanted is None:
+                return
+            saved = None
+
+        before = saved[0] if saved else current
+        desired = before if wanted is None else wanted
+        if current != desired:
+            if name == "replay":
+                if not desired and (state["recording"] or state["saving"]):
+                    if not self.retry:
+                        self.retry = self.loop.call_later(3, self.refresh)
+                    return
+                if self.replay("toggle")["enabled"] != desired:
+                    raise ValueError("Replay did not change state")
+            elif name == "gameMode":
+                self.ipc("gameMode", "enable" if desired else "disable")
+            else:
+                self.ipc("notifs", "enableDnd" if desired else "disableDnd")
+
+        if wanted is None:
+            self.saved.pop(name, None)
+        else:
+            self.saved[name] = (before, desired)
+
+    def refresh(self):
+        if self.retry:
+            self.retry.cancel()
+            self.retry = None
+        active = list(self.apps.values())
+        mode = any(p["gameMode"] for p in active)
+        for name in ("gameMode", "dnd", "replay"):
+            if name == "gameMode":
+                wanted = True if mode else None
+            else:
+                wanted = next((p[name] for p in reversed(active) if p.get(name) is not None), None)
+            try:
+                self.apply(name, wanted)
+            except (OSError, subprocess.SubprocessError, KeyError, ValueError, TypeError) as error:
+                print(f"{name}: {error}", file=sys.stderr)
 
     def add(self, key):
+        app, pid = key
         if key in self.processes:
-            return self.enabled
-        pid = key[1]
+            return "gameMode" in self.saved
         try:
-            if key[0] is not None and os.stat(f"/proc/{pid}").st_uid != os.getuid():
+            if app is not None and os.stat(f"/proc/{pid}").st_uid != os.getuid():
                 return False
             fd = os.pidfd_open(pid)
         except (OSError, OverflowError):
             return False
-        if self.timer:
-            self.timer.cancel()
-            self.timer = None
+        if app in self.timers:
+            self.timers.pop(app).cancel()
         self.processes[key] = fd
         self.loop.add_reader(fd, self.remove, key)
-        if not self.enabled:
-            state = self.ipc("isEnabled")
-            if state == "false" and self.ipc("enable") is not None:
-                self.owned = True
-                self.enabled = True
-            elif state == "true":
-                self.enabled = True
-        return self.enabled
+        if app not in self.apps:
+            self.apps[app] = profile(app)
+            self.refresh()
+        return "gameMode" in self.saved
 
     def remove(self, key):
         fd = self.processes.pop(key, None)
@@ -85,14 +154,14 @@ class Controller:
             return
         self.loop.remove_reader(fd)
         os.close(fd)
-        if not self.processes:
-            self.timer = self.loop.call_later(self.delay, self.finish)
+        app = key[0]
+        if not any(other == app for other, _ in self.processes):
+            self.timers[app] = self.loop.call_later(self.delay, self.finish, app)
 
-    def finish(self):
-        self.timer = None
-        if self.owned:
-            self.ipc("disable")
-        self.owned = self.enabled = False
+    def finish(self, app):
+        self.timers.pop(app)
+        del self.apps[app]
+        self.refresh()
 
     def explicit(self, reader, writer):
         try:
@@ -119,9 +188,12 @@ class Controller:
     def close(self):
         for key in list(self.processes):
             self.remove(key)
-        if self.timer:
-            self.timer.cancel()
-        self.finish()
+        for timer in self.timers.values():
+            timer.cancel()
+        self.apps.clear()
+        self.refresh()
+        if self.retry:
+            self.retry.cancel()
 
 
 async def follow(controller, tail, *ids):

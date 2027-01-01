@@ -11,7 +11,7 @@
 +                font: Tokens.font.body.medium
 +            }
 +            StyledSwitch {
-+                disabled: !Replay.online || !!Replay.state.saving
++                disabled: !root.ready || !!Replay.state.saving
 +                checked: !!Replay.state.copies
 +                onToggled: Replay.send("copies")
 +            }

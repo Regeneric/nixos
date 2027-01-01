@@ -20,19 +20,24 @@ let
 
   shortcuts = {
     "SUPER + V" = {
-      action = "pick";
+      action = ''hl.dsp.exec_cmd("caelestia clipboard pick")'';
       label  = "Clipboard history";
     };
     "SUPER + SHIFT + V" = {
-      action = "delete";
+      action = ''hl.dsp.exec_cmd("caelestia clipboard delete")'';
       label  = "Delete clipboard history entry";
+    };
+  } // lib.optionalAttrs enabled {
+    "SUPER + CTRL + V" = {
+      action = ''hl.dsp.global("caelestia:togglePrivateClipboard")'';
+      label  = "Toggle private clipboard";
     };
   };
 
   bind = key: shortcut: {
     _args = [
       key
-      (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("caelestia clipboard ${shortcut.action}")'')
+      (lib.generators.mkLuaInline shortcut.action)
     ];
   };
 in

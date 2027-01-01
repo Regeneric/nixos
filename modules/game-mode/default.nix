@@ -14,6 +14,8 @@ let
   });
 in
 {
+  imports = [ ./rapl.nix ];
+
   options.services.hkk-game-mode = {
     enable = lib.mkEnableOption "game mode integration";
 

@@ -7,6 +7,7 @@
     ./caelestia
     ./display
     ./mouse
+    ./steam
 
     ../../modules/shell
   ];

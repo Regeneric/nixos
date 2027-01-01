@@ -22,7 +22,11 @@ in
 {
   wayland.windowManager.hyprland.settings.window_rule = lib.mkIf hypr.enable [
     {
-      match = { float = true; xwayland = false; };
+      match = {
+        float    = true;
+        xwayland = false;
+        class    = "negative:^hkk-dropdown$";
+      };
       center = true;
     }
     {
