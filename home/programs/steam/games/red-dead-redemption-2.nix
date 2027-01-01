@@ -11,7 +11,7 @@
   name   = lib.mkDefault "Red Dead Redemption 2";
   proton = lib.mkDefault "GE-Proton";
 
-  arguments     = lib.mkDefault [
+  arguments = lib.mkDefault [
     "-vulkan"
   ];
 
